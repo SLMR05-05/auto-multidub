@@ -50,9 +50,12 @@ public class SecurityConfig {
                                 "/v3/api-docs/**"
                         ).permitAll()
 
-                        // Anonymous mobile app API (PRD: no visitor account)
+                        // Anonymous mobile app API (guest mode)
                         .requestMatchers("/api/v1/app/**").permitAll()
                         .requestMatchers("/q/**").permitAll()
+
+                        // Authenticated visitor account APIs
+                        .requestMatchers("/api/v1/user/**").authenticated()
 
                         // Published media for offline downloads
                         .requestMatchers(HttpMethod.GET, "/api/v1/media/**").permitAll()

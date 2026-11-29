@@ -21,7 +21,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     open-in-view: false
     show-sql: false
     properties:
@@ -40,7 +40,7 @@ spring:
 app:
   jwt:
     secret: ${JWT_SECRET:change-this-development-secret-key-at-least-32-bytes}
-    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+    expiration-ms: ${JWT_EXPIRATION_MS:1800000}
   audio-directory: ${AUDIO_DIRECTORY:./storage/audio}
   tts:
     python-command: ${PIPER_PYTHON_COMMAND:python}
@@ -62,6 +62,15 @@ google:
   cloud:
     project-id: ${GOOGLE_CLOUD_PROJECT_ID:}
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
@@ -70,5 +79,8 @@ libretranslate:
   base-url: ${LIBRETRANSLATE_BASE_URL:http://127.0.0.1:5001}
 
 logging:
+  structured:
+    format:
+      console: ecs
   level:
     org.springframework.security: INFO

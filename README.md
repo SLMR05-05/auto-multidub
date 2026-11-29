@@ -434,13 +434,12 @@ Test dùng H2 (`src/test/resources/application-test.yml`) và seed admin `admin@
 
 ### Thuộc client / chưa triển khai trong repo này
 
-- Android geofence engine, debounce/hysteresis, audio queue/cooldown, TTS playback, SQLite offline, App Links, camera QR scanner.
-- Web CMS UI (React/Vue…) và màn hình dashboard.
-- TTS đa ngôn ngữ thực tế: backend chỉ cung cấp script TTS + audio upload; TTS legacy dùng Piper tiếng Việt.
-- Gói offline hiện là **full rebuild** theo scope/language, chưa phải gói delta thật; client có thể dùng checksum + `data_version` để kiểm tra.
-- Ảnh WebP được lưu nguyên bản (không nén) do ImageIO/Thumbnailator thiếu plugin WebP.
-- Heatmap hiện lọc theo khoảng ngày; filter theo giờ/ngày trong tuần/Tour là phần mở rộng của CMS.
-- Chưa có Flyway/Liquibase, rate limit, object storage, refresh token; `ddl-auto: update` chỉ phù hợp dev/demo.
+- Android geofence engine, SQLite offline, App Links, camera QR scanner native.
+- TTS đa ngôn ngữ thực tế: backend cung cấp script TTS + audio upload; TTS legacy dùng Piper tiếng Việt.
+- Gói offline hiện là **full rebuild** theo scope/language, chưa phải gói delta thật; client dùng checksum + `data_version` để kiểm tra.
+- Ảnh JPEG/PNG/WebP được resize tối đa 1600px và nén qua Thumbnailator + `webp-imageio`.
+- Heatmap hỗ trợ lọc khoảng ngày, giờ, ngày trong tuần và tuyến tour.
+- Web CMS (Next.js) nằm trong `frontend/`; backend đã có Flyway, rate limit, object storage abstraction, refresh token rotation.
 
 ---
 

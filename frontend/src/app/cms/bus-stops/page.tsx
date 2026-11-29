@@ -124,7 +124,7 @@ export default function CmsBusStopsPage() {
 
   const handleSave = async () => {
     if (!formData.name.trim() || !formData.code.trim()) {
-      alert('Vui lòng nhập tên trạm và mã trạm');
+      setError('Vui lòng nhập tên trạm và mã trạm');
       return;
     }
     const input: BusStopInput = {
@@ -146,14 +146,14 @@ export default function CmsBusStopsPage() {
       setIsModalOpen(false);
       await loadData();
     } catch {
-      alert('Không lưu được trạm dừng. Kiểm tra quyền CMS và kết nối.');
+      setError('Không lưu được trạm dừng. Kiểm tra quyền CMS và kết nối.');
     }
   };
 
   const deleteStop = async (id: number) => {
     const associatedPoi = pois.find((p) => p.busStopId === id);
     if (associatedPoi) {
-      alert(`Không thể xóa trạm này vì đang được liên kết với điểm POI: "${associatedPoi.name}".`);
+      setError(`Không thể xóa trạm này vì đang được liên kết với điểm POI: "${associatedPoi.name}".`);
       return;
     }
     if (!confirm('Bạn có chắc chắn muốn xóa trạm dừng xe buýt này?')) return;
@@ -162,7 +162,7 @@ export default function CmsBusStopsPage() {
       showNotice('Đã xóa trạm dừng xe buýt.');
       await loadData();
     } catch {
-      alert('Không xóa được trạm dừng. Kiểm tra quyền CMS và kết nối.');
+      setError('Không xóa được trạm dừng. Kiểm tra quyền CMS và kết nối.');
     }
   };
 

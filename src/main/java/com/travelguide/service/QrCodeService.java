@@ -7,6 +7,8 @@ import com.travelguide.dto.QrDtos.ResolveResponse;
 import com.travelguide.entity.BusStop;
 import com.travelguide.entity.Poi;
 import com.travelguide.entity.QrCode;
+import com.travelguide.entity.TriggerType;
+import com.travelguide.repository.PlaybackLogRepository;
 import com.travelguide.repository.QrCodeRepository;
 import com.travelguide.util.CodeUtils;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,17 +27,19 @@ public class QrCodeService {
     private final BusStopService busStopService;
     private final DataVersionService versions;
     private final AuditService audit;
+    private final PlaybackLogRepository playbackLogs;
     private final String baseUrl;
 
     public QrCodeService(QrCodeRepository qrCodes, PoiService poiService,
                          BusStopService busStopService, DataVersionService versions,
-                         AuditService audit,
+                         AuditService audit, PlaybackLogRepository playbackLogs,
                          @Value("${app.qr.base-url:https://auto-narration.local/q/}") String baseUrl) {
         this.qrCodes = qrCodes;
         this.poiService = poiService;
         this.busStopService = busStopService;
         this.versions = versions;
         this.audit = audit;
+        this.playbackLogs = playbackLogs;
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
     }
 
@@ -119,7 +123,8 @@ public class QrCodeService {
                 qr.getPoi() == null ? null : qr.getPoi().getName(),
                 qr.getBusStop() == null ? null : qr.getBusStop().getId(),
                 qr.getBusStop() == null ? null : qr.getBusStop().getName(),
-                qr.isActive(), qr.getLabel(), qr.getVersion(), qr.getCreatedAt());
+                qr.isActive(), qr.getLabel(), qr.getVersion(), qr.getCreatedAt(),
+                playbackLogs.countByQrIdAndTriggerType(qr.getId(), TriggerType.QR));
     }
 
     public String url(String code) {

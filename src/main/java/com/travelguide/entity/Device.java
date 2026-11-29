@@ -39,6 +39,9 @@ public class Device {
     @Column(name = "preferred_language", length = 10)
     private String preferredLanguage = "vi";
 
+    @Column(name = "user_id")
+    private Long userId;
+
     public String getDeviceId() { return deviceId; }
     public void setDeviceId(String deviceId) { this.deviceId = deviceId; }
     public boolean isAnalyticsConsent() { return analyticsConsent; }
@@ -56,4 +59,6 @@ public class Device {
     public void setAppVersion(String appVersion) { this.appVersion = appVersion; }
     public String getPreferredLanguage() { return preferredLanguage; }
     public void setPreferredLanguage(String preferredLanguage) { this.preferredLanguage = preferredLanguage; }
+    public Long getUserId() { return userId; }
+    public void setUserId(Long userId) { this.userId = userId; }
 }

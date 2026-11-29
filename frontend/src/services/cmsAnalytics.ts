@@ -32,15 +32,25 @@ interface Transition {
   count: number;
 }
 
-export function getDashboard(signal: AbortSignal) {
+export function getDashboard(signal: AbortSignal, params?: { languageCode?: string; triggerType?: string; tourId?: number; limit?: number }) {
+  const query = new URLSearchParams();
+  if (params?.languageCode) query.set('languageCode', params.languageCode);
+  if (params?.triggerType) query.set('triggerType', params.triggerType);
+  if (params?.tourId) query.set('tourId', String(params.tourId));
+  if (params?.limit) query.set('limit', String(params.limit));
+  const qs = query.toString();
   return Promise.all([
     requestCms<Dashboard>('/analytics/dashboard', { signal }),
-    requestCms<{ items: TopPoi[] }>('/analytics/top-pois', { signal }),
+    requestCms<{ items: TopPoi[] }>(`/analytics/top-pois${qs ? `?${qs}` : ''}`, { signal }),
   ]);
 }
 
-export function getHeatmap(from: string, to: string, signal: AbortSignal) {
+export function getHeatmap(from: string, to: string, params: { hourFrom?: number; hourTo?: number; dayOfWeek?: number; tourId?: number } = {}, signal?: AbortSignal) {
   const range = new URLSearchParams({ from, to });
+  if (params.hourFrom !== undefined) range.set('hourFrom', String(params.hourFrom));
+  if (params.hourTo !== undefined) range.set('hourTo', String(params.hourTo));
+  if (params.dayOfWeek !== undefined) range.set('dayOfWeek', String(params.dayOfWeek));
+  if (params.tourId !== undefined) range.set('tourId', String(params.tourId));
   return Promise.all([
     requestCms<Heatmap>(`/analytics/heatmap?${range}`, { signal }),
     requestCms<{ items: Transition[] }>(`/analytics/transitions?${range}`, { signal }),

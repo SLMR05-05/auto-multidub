@@ -190,7 +190,7 @@ export default function CmsAudioPage() {
       u.onerror = () => setIsPlayingTts(false);
       window.speechSynthesis.speak(u);
     } else {
-      alert('Trình duyệt không hỗ trợ Web Speech Synthesis.');
+      setTtsError('Trình duyệt không hỗ trợ Web Speech Synthesis.');
     }
   };
 

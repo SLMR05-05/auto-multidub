@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Languages, Download, Upload, CheckCircle2, AlertCircle, FileText, Volume2 } from 'lucide-react';
 import TranslationCellDialog, { type CoverageStatus } from '@/components/cms/TranslationCellDialog';
+import { exportTranslationsCsv, importTranslationsCsv, downloadTemplate } from '@/services/cmsTranslations';
 import {
   getCoverageMatrix,
   getPoiTranslations,
@@ -25,6 +26,10 @@ export default function CmsTranslationMatrixPage() {
   const [translation, setTranslation] = useState<Translation | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
+  const [importResult, setImportResult] = useState<{ inserted: number; updated: number; errors: any[] } | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const translationsCache = useRef(new Map<number, Translation[]>());
   const detailRequest = useRef<AbortController | null>(null);
 
@@ -132,21 +137,58 @@ export default function CmsTranslationMatrixPage() {
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => alert('Đã xuất file Excel mẫu ma trận bản dịch đa ngữ!')}
+            onClick={() => void exportTranslationsCsv()}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-sm"
           >
             <Download className="w-4 h-4 text-slate-500" />
-            Xuất Excel
+            Xuất CSV
           </button>
           <button
-            onClick={() => alert('Mở hộp thoại chọn file CSV/Excel bản dịch đa ngữ để import hàng loạt!')}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm"
+            onClick={() => downloadTemplate()}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-sm"
+          >
+            <Download className="w-4 h-4 text-slate-500" />
+            Tải mẫu
+          </button>
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={importing}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm disabled:opacity-50"
           >
             <Upload className="w-4 h-4" />
-            Nhập file bản dịch
+            {importing ? 'Đang import…' : 'Nhập CSV'}
           </button>
+          <input ref={fileInputRef} type="file" accept=".csv" className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              setImporting(true);
+              setImportError('');
+              try {
+                const result = await importTranslationsCsv(file);
+                setImportResult(result);
+              } catch (err) {
+                setImportError(err instanceof Error ? err.message : 'Import thất bại');
+              } finally {
+                setImporting(false);
+                if (fileInputRef.current) fileInputRef.current.value = '';
+              }
+            }} />
         </div>
       </div>
+
+      {importError && <p role="alert" className="text-sm text-red-700">{importError}</p>}
+
+      {importResult && (
+        <div className="rounded-xl border bg-white p-3 text-xs">
+          <p>Đã import: {importResult.inserted} thêm mới, {importResult.updated} cập nhật.</p>
+          {importResult.errors.length > 0 && (
+            <ul className="mt-2 list-disc pl-5 text-red-700">
+              {importResult.errors.slice(0, 20).map((e, i) => <li key={i}>Dòng {e.row}: {e.message}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* Legend status indicators */}
       <div className="flex flex-wrap items-center gap-4 bg-white p-3.5 rounded-2xl border border-slate-200/80 text-xs">

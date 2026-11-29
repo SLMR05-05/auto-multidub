@@ -30,12 +30,17 @@ public class TranslationCsvService {
     private final PoiRepository pois;
     private final PoiTranslationRepository translations;
     private final PoiService poiService;
+    private final LanguageService languages;
+    private final AuditService audit;
 
     public TranslationCsvService(PoiRepository pois, PoiTranslationRepository translations,
-                                 PoiService poiService) {
+                                 PoiService poiService, LanguageService languages,
+                                 AuditService audit) {
         this.pois = pois;
         this.translations = translations;
         this.poiService = poiService;
+        this.languages = languages;
+        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
@@ -52,7 +57,7 @@ public class TranslationCsvService {
         csv.append("poi_id,poi_code,language,name,description,tts_script\n");
         for (Poi poi : all) {
             Map<String, PoiTranslation> values = byPoi.getOrDefault(poi.getId(), Map.of());
-            for (String language : LanguageCatalog.codes()) {
+            for (String language : languages.activeCodes()) {
                 PoiTranslation translation = values.get(language);
                 csv.append(poi.getId()).append(',')
                         .append(csv(poi.getCode())).append(',')
@@ -118,7 +123,7 @@ public class TranslationCsvService {
             String ttsScript = row.size() > offset + 4 ? row.get(offset + 4) : null;
 
             try {
-                if (!LanguageCatalog.supports(language)) {
+                if (!languages.supports(language)) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                             "Unsupported language: " + language);
                 }
@@ -136,6 +141,8 @@ public class TranslationCsvService {
                 errors.add(new ImportError(line, ex.getMessage()));
             }
         }
+        audit.record("IMPORT_TRANSLATIONS", "POI", null, null,
+                Map.of("imported", imported, "skipped", skipped));
         return new ImportResult(imported, skipped, errors);
     }
 

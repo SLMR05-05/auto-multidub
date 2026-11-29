@@ -175,6 +175,21 @@ class PoiCreationFlowTests {
             }
         }
         assertTrue(containsPoi, "Automatic ZIP must include the newly published POI");
+
+        long republishVersion = version;
+        mvc.perform(put("/api/v1/admin/pois/" + id + "/translations/vi").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Mới\",\"description\":\"Mô tả mới\",\"ttsScript\":\"Kịch bản mới\"}"))
+                .andExpect(status().isOk());
+        assertEquals(republishVersion + 1, versions.current(),
+                "Editing published content must advance data_version");
+        mvc.perform(get("/api/v1/app/sync").param("sinceVersion", Long.toString(republishVersion)).param("lang", "vi"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pois[?(@.id == " + id + ")].localizedName",
+                        org.hamcrest.Matchers.hasItem("Mới")));
+        await().atMost(Duration.ofSeconds(25)).untilAsserted(() ->
+                assertTrue(packages.list().stream().anyMatch(candidate -> candidate.dataVersion() == versions.current()
+                        && candidate.status().equals("READY"))));
     }
 
     @Test
@@ -316,6 +331,31 @@ class PoiCreationFlowTests {
     private JsonNode editor(String token, long id) throws Exception {
         return json(mvc.perform(get("/api/v1/admin/pois/" + id + "/editor").header("Authorization", token))
                 .andExpect(status().isOk()).andReturn());
+    }
+
+    @Test
+    void webpUploadIsResizedByThumbnailatorPlugin() throws Exception {
+        String token = login();
+        long id = create(token, editorBody(unique(), "")).get("poi").get("id").asLong();
+
+        BufferedImage source = new BufferedImage(2000, 1000, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream encoded = new ByteArrayOutputStream();
+        ImageIO.write(source, "webp", encoded);
+        byte[] webp = encoded.toByteArray();
+        assertEquals("RIFF", new String(webp, 0, 4));
+
+        JsonNode uploaded = json(mvc.perform(multipart("/api/v1/admin/pois/" + id + "/images")
+                        .file(new MockMultipartFile("file", "large.webp", "image/webp", webp))
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contentType").value("image/webp"))
+                .andReturn());
+
+        byte[] served = mvc.perform(get(uploaded.get("url").asText()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        BufferedImage resized = ImageIO.read(new ByteArrayInputStream(served));
+        assertNotNull(resized, "Served WebP must be decodable by the ImageIO plugin");
+        assertEquals(1600, resized.getWidth());
     }
 
     private String login() throws Exception {

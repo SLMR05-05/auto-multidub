@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   listCmsQrCodes,
+  getCmsQrStats,
   createCmsQrCode,
   setCmsQrActive,
   deleteCmsQrCode,
@@ -87,7 +88,7 @@ export default function CmsQrCodeStudioPage() {
 
   const handleCreateQr = async () => {
     if (!generatedCode || generatedCode.length < 8) {
-      alert('Mã QR Base62 phải có độ dài ít nhất 8 ký tự!');
+      setError('Mã QR Base62 phải có độ dài ít nhất 8 ký tự!');
       return;
     }
     try {
@@ -102,7 +103,7 @@ export default function CmsQrCodeStudioPage() {
       setIsModalOpen(false);
       showNotice(`Đã tạo mã QR "${created.code}" thành công!`);
     } catch {
-      alert('Không tạo được mã QR. Kiểm tra quyền CMS và kết nối.');
+      setError('Không tạo được mã QR. Kiểm tra quyền CMS và kết nối.');
     }
   };
 
@@ -117,7 +118,7 @@ export default function CmsQrCodeStudioPage() {
       }
       showNotice(`Đã chuyển trạng thái mã sang: ${updatedItem.isActive ? 'Hoạt động' : 'Đã khóa'}`);
     } catch {
-      alert('Không đổi được trạng thái mã QR.');
+      setError('Không đổi được trạng thái mã QR.');
     }
   };
 
@@ -132,7 +133,7 @@ export default function CmsQrCodeStudioPage() {
       }
       showNotice(`Đã xóa mã QR "${code}" thành công.`);
     } catch {
-      alert('Không xóa được mã QR. Kiểm tra quyền CMS và kết nối.');
+      setError('Không xóa được mã QR. Kiểm tra quyền CMS và kết nối.');
     }
   };
 
@@ -171,6 +172,7 @@ export default function CmsQrCodeStudioPage() {
     setError('');
     Promise.all([
       listCmsQrCodes(controller.signal),
+      getCmsQrStats(undefined, undefined, controller.signal).catch(() => []),
       (async () => {
         const items: CmsPoi[] = [];
         let page = 0;
@@ -186,13 +188,15 @@ export default function CmsQrCodeStudioPage() {
       })(),
       listCmsBusStops('ALL', controller.signal),
     ])
-      .then(([qrData, poiData, stopData]) => {
+      .then(([qrData, statsData, poiData, stopData]) => {
         if (controller.signal.aborted) return;
         const poiMap = new Map(poiData.map((p) => [p.id, p]));
         const stopMap = new Map(stopData.map((s) => [s.id, s]));
+        const scanMap = new Map((statsData as any[]).map((s) => [s.qrId, s.scans]));
 
         const enrichedQrData: QrCode[] = qrData.map((qr) => ({
           ...qr,
+          scanCount: scanMap.get(qr.id) ?? qr.scanCount,
           poi: qr.poi || (poiMap.get(qr.poiId) as any),
           busStop: qr.busStop || (qr.busStopId ? stopMap.get(qr.busStopId) : undefined),
         }));
@@ -252,7 +256,7 @@ export default function CmsQrCodeStudioPage() {
       await downloadCmsQrImage(selectedQr.id, selectedQr.code, 'png', 1024);
       showNotice('Đã tải ảnh PNG độ phân giải cao thành công!');
     } catch {
-      alert('Không tải được ảnh PNG.');
+      setError('Không tải được ảnh PNG.');
     } finally {
       setIsExporting(false);
     }
@@ -265,7 +269,7 @@ export default function CmsQrCodeStudioPage() {
       await downloadCmsQrImage(selectedQr.id, selectedQr.code, 'svg', 512);
       showNotice('Đã tải file vector SVG thành công!');
     } catch {
-      alert('Không tải được file SVG.');
+      setError('Không tải được file SVG.');
     } finally {
       setIsExporting(false);
     }

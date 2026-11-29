@@ -109,6 +109,7 @@ public class PlaybackService {
                 PlaybackLog log = new PlaybackLog();
                 log.setId(item.id());
                 log.setDeviceId(item.deviceId());
+                devices.findDevice(item.deviceId()).ifPresent(d -> log.setUserId(d.getUserId()));
                 log.setPoiId(item.poiId());
                 log.setTriggerType(item.triggerType());
                 log.setAudioMode(item.audioMode());

@@ -41,12 +41,13 @@ public class OfflinePackageService {
     private final DataVersionService versions;
     private final ObjectMapper objectMapper;
     private final AuditService audit;
+    private final LanguageService languages;
 
     public OfflinePackageService(OfflinePackageRepository packages, PoiService poiService,
                                  PoiTranslationRepository translations, PoiAudioRepository audios,
                                  PoiImageRepository images, StorageService storage,
                                  DataVersionService versions, ObjectMapper objectMapper,
-                                 AuditService audit) {
+                                 AuditService audit, LanguageService languages) {
         this.packages = packages;
         this.poiService = poiService;
         this.translations = translations;
@@ -56,6 +57,7 @@ public class OfflinePackageService {
         this.versions = versions;
         this.objectMapper = objectMapper;
         this.audit = audit;
+        this.languages = languages;
     }
 
     @Transactional(readOnly = true)
@@ -94,7 +96,7 @@ public class OfflinePackageService {
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void queuePublishedCatalog(CatalogPublished event) {
         int count = poiService.publishedForPackage(null, null).size();
-        for (String language : LanguageCatalog.codes()) {
+        for (String language : languages.activeCodes()) {
             OfflinePackage pkg = new OfflinePackage();
             pkg.setCode(uniqueCode());
             pkg.setName("Dữ liệu tham quan · " + language);

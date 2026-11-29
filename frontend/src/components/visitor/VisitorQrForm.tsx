@@ -29,7 +29,7 @@ export default function VisitorQrForm({ initialCode = '' }: { initialCode?: stri
     setError('');
     try {
       const poi = await resolveVisitorQr(code, language);
-      playPoi(poi, true);
+      playPoi(poi, true, 'QR', code);
       router.push(`/poi/${poi.id}`);
     } catch (failure) {
       setError(failure instanceof ApiError && [404, 410].includes(failure.status)

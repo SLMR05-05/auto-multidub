@@ -22,13 +22,16 @@ public class DeviceService {
     private final PlaybackLogRepository playbackLogs;
     private final TrackingSessionRepository sessions;
     private final LocationPointRepository points;
+    private final AuditService audit;
 
     public DeviceService(DeviceRepository devices, PlaybackLogRepository playbackLogs,
-                         TrackingSessionRepository sessions, LocationPointRepository points) {
+                         TrackingSessionRepository sessions, LocationPointRepository points,
+                         AuditService audit) {
         this.devices = devices;
         this.playbackLogs = playbackLogs;
         this.sessions = sessions;
         this.points = points;
+        this.audit = audit;
     }
 
     @Transactional
@@ -95,6 +98,23 @@ public class DeviceService {
         return toResponse(device);
     }
 
+    @Transactional
+    public void linkToUser(String deviceId, Long userId) {
+        if (deviceId == null || deviceId.isBlank() || userId == null) return;
+        try {
+            Device device = getOrCreate(deviceId);
+            device.setUserId(userId);
+            devices.save(device);
+        } catch (Exception ignored) {
+            // device id may be invalid; ignore
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<Device> findDevice(String deviceId) {
+        return devices.findById(deviceId);
+    }
+
     @Transactional(readOnly = true)
     public boolean hasAnalyticsConsent(String deviceId) {
         return devices.findById(deviceId).map(Device::isAnalyticsConsent).orElse(false);
@@ -117,6 +137,8 @@ public class DeviceService {
         if (devices.existsById(deviceId)) {
             devices.deleteById(deviceId);
         }
+        audit.record("DELETE_DATA", "DEVICE", deviceId, null,
+                java.util.Map.of("playbackLogs", playbackCount, "sessions", sessionCount, "points", pointCount));
 
         return new DeleteDeviceResponse(deviceId, playbackCount, sessionCount, pointCount);
     }

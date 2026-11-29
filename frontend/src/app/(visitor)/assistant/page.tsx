@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useAssistantStore } from '@/stores/assistantStore';
 import { useLanguageStore } from '@/stores/languageStore';
+import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import {
   Mic,
   MicOff,
@@ -29,6 +30,7 @@ export default function AssistantPage() {
   const [translateTarget, setTranslateTarget] = useState('en');
   const [sourceText, setSourceText] = useState('');
   const [translatedResult, setTranslatedResult] = useState('');
+  const [sttError, setSttError] = useState('');
 
   const {
     messages,
@@ -43,6 +45,8 @@ export default function AssistantPage() {
 
   const { getActiveLanguages } = useLanguageStore();
   const languages = getActiveLanguages();
+  const { currentLang } = useLanguageStore();
+  const speech = useSpeechRecognition(currentLang);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -57,23 +61,18 @@ export default function AssistantPage() {
   };
 
   const toggleMic = () => {
-    if (isListening) {
-      stopListening();
+    if (speech.listening) {
+      speech.stop();
+      if (speech.transcript) sendMessage(speech.transcript);
     } else {
-      startListening();
-      // Mô phỏng nhận diện giọng nói
-      setTimeout(() => {
-        const sampleVoices = [
-          'Bến Nhà Rồng có mở cửa vào buổi tối không?',
-          'Quanh đây có quán cà phê nào view đẹp ngắm sông?',
-          'Chợ Xóm Chiếu có những món ăn vặt gì đặc sắc?',
-          'Làm sao để đi xe buýt từ đây về Quận 1?',
-        ];
-        const randomVoice = sampleVoices[Math.floor(Math.random() * sampleVoices.length)];
-        sendMessage(randomVoice);
-      }, 2200);
+      speech.start();
     }
   };
+
+  // Sync recognized speech into input box
+  useEffect(() => {
+    if (speech.transcript) setInputText(speech.transcript);
+  }, [speech.transcript]);
 
   const handleSimulateTranslate = (text: string) => {
     setSourceText(text);
@@ -289,6 +288,23 @@ export default function AssistantPage() {
                     <Send className="w-4 h-4" />
                   </button>
                 </div>
+                <label className="text-[10px] text-slate-400 flex items-center gap-2">
+                  <span>Tải audio để chuyển văn bản (STT):</span>
+                  <input type="file" accept="audio/*" className="text-[10px]"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        setSttError('');
+                        const { transcribeAudio } = await import('@/services/assistant');
+                        const text = await transcribeAudio(file, currentLang);
+                        if (text) sendMessage(text);
+                      } catch (err) {
+                        setSttError(err instanceof Error ? err.message : 'STT thất bại');
+                      }
+                    }} />
+                </label>
+                {sttError && <p role="alert" className="text-[10px] text-red-400">{sttError}</p>}
               </div>
             </div>
           </div>
@@ -390,7 +406,10 @@ export default function AssistantPage() {
                 <div className="pt-4 border-t border-slate-700/60 flex items-center justify-between">
                   <button
                     onClick={() => {
-                      if (translatedResult) alert(`[TTS]: Đang phát loa kết quả: "${translatedResult}"`);
+                      if (!translatedResult || typeof speechSynthesis === 'undefined') return;
+                      const utterance = new SpeechSynthesisUtterance(translatedResult);
+                      utterance.lang = translateTarget;
+                      speechSynthesis.speak(utterance);
                     }}
                     disabled={!translatedResult}
                     className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white text-xs font-semibold transition-colors"

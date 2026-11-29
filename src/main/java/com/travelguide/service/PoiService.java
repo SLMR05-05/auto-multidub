@@ -38,6 +38,7 @@ public class PoiService {
     private final DataVersionService versions;
     private final AuditService audit;
     private final ApplicationEventPublisher events;
+    private final LanguageService languages;
 
     public PoiService(PoiRepository pois,
                       PoiTranslationRepository translations,
@@ -49,7 +50,8 @@ public class PoiService {
                       WardRepository wards,
                       BusStopRepository busStops,
                       DataVersionService versions,
-                      AuditService audit, ApplicationEventPublisher events) {
+                      AuditService audit, ApplicationEventPublisher events,
+                      LanguageService languages) {
         this.pois = pois;
         this.translations = translations;
         this.audios = audios;
@@ -62,6 +64,7 @@ public class PoiService {
         this.versions = versions;
         this.audit = audit;
         this.events = events;
+        this.languages = languages;
     }
 
     // ------------------------------------------------------------------
@@ -298,7 +301,7 @@ public class PoiService {
                 .collect(Collectors.toMap(PoiTranslation::getLanguageCode, Function.identity(), (a, b) -> a));
         Map<String, PoiAudio> audioMap = audios.findByPoiIdOrderByLanguageCodeAsc(poiId).stream()
                 .collect(Collectors.toMap(PoiAudio::getLanguageCode, Function.identity(), (a, b) -> a));
-        List<CoverageCell> cells = LanguageCatalog.codes().stream()
+        List<CoverageCell> cells = languages.activeCodes().stream()
                 .map(lang -> {
                     PoiTranslation translation = translationMap.get(lang);
                     PoiAudio audio = audioMap.get(lang);
@@ -638,7 +641,9 @@ public class PoiService {
             poi.setStatus(PoiStatus.DRAFT);
         }
         if (poi.getStatus() == PoiStatus.PUBLISHED) {
-            poi.setVersion(versions.next());
+            long version = versions.next();
+            poi.setVersion(version);
+            events.publishEvent(new CatalogPublished(version));
         }
     }
 

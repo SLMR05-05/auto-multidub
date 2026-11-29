@@ -12,6 +12,7 @@ import com.travelguide.repository.PoiRepository;
 import com.travelguide.repository.TourPoiRepository;
 import com.travelguide.repository.TourRepository;
 import com.travelguide.util.CodeUtils;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -34,10 +35,12 @@ public class TourService {
     private final PoiService poiService;
     private final DataVersionService versions;
     private final AuditService audit;
+    private final ApplicationEventPublisher events;
 
     public TourService(TourRepository tours, TourPoiRepository tourPois, PoiRepository pois,
                        PoiImageRepository images, PoiService poiService,
-                       DataVersionService versions, AuditService audit) {
+                       DataVersionService versions, AuditService audit,
+                       ApplicationEventPublisher events) {
         this.tours = tours;
         this.tourPois = tourPois;
         this.pois = pois;
@@ -45,6 +48,7 @@ public class TourService {
         this.poiService = poiService;
         this.versions = versions;
         this.audit = audit;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -164,9 +168,11 @@ public class TourService {
                     "Publish all POIs first: " + String.join(", ", unpublished));
         }
         tour.setStatus(TourStatus.PUBLISHED);
-        tour.setVersion(versions.next());
+        long version = versions.next();
+        tour.setVersion(version);
         tour = tours.save(tour);
         audit.record("PUBLISH", "TOUR", id, null, Map.of("version", tour.getVersion()));
+        events.publishEvent(new CatalogPublished(version));
         return toResponse(tour, true);
     }
 
@@ -178,7 +184,9 @@ public class TourService {
         }
         TourResponse before = toResponse(tour, true);
         if (tour.getStatus() == TourStatus.PUBLISHED) {
-            tour.setVersion(versions.next());
+            long version = versions.next();
+            tour.setVersion(version);
+            events.publishEvent(new CatalogPublished(version));
         }
         tour.setStatus(TourStatus.ARCHIVED);
         tours.save(tour);
@@ -284,7 +292,9 @@ public class TourService {
 
     private void touchIfPublished(Tour tour) {
         if (tour.getStatus() == TourStatus.PUBLISHED) {
-            tour.setVersion(versions.next());
+            long version = versions.next();
+            tour.setVersion(version);
+            events.publishEvent(new CatalogPublished(version));
         }
     }
 

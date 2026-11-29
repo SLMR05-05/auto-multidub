@@ -1,24 +1,27 @@
 import { create } from 'zustand';
 import { Language } from '@/types';
-import { listCmsLanguages } from '@/services/cmsLanguages';
+import { listPublicLanguages } from '@/services/cmsLanguages';
 
 interface LanguageState {
-  currentLang: string; // 'vi', 'en', ...
+  currentLang: string;
   languages: Language[];
   setLanguage: (code: string) => void;
-  toggleLanguageActive: (id: number) => void;
-  addLanguage: (lang: Omit<Language, 'id'>) => void;
   getActiveLanguages: () => Language[];
   loadLanguages: () => Promise<void>;
 }
 
 export const useLanguageStore = create<LanguageState>((set, get) => ({
-  currentLang: 'vi',
+  currentLang: (typeof window !== 'undefined' && localStorage.getItem('seminar.visitor.lang')) || 'vi',
   languages: [],
   loadLanguages: async () => {
     try {
-      const languages = await listCmsLanguages();
+      const languages = await listPublicLanguages();
       set({ languages });
+      const current = get().currentLang;
+      if (!languages.some((l) => l.code === current && l.isActive)) {
+        const fallback = languages.find((l) => l.code === 'en' && l.isActive) ?? languages.find((l) => l.isActive);
+        if (fallback) set({ currentLang: fallback.code });
+      }
     } catch {
       // Keep the UI usable even if the language endpoint is unavailable.
     }
@@ -28,32 +31,8 @@ export const useLanguageStore = create<LanguageState>((set, get) => ({
     const found = get().languages.find((l) => l.code === code && l.isActive);
     if (found) {
       set({ currentLang: code });
+      if (typeof window !== 'undefined') localStorage.setItem('seminar.visitor.lang', code);
     }
-  },
-
-  toggleLanguageActive: (id: number) => {
-    set((state) => ({
-      languages: state.languages.map((l) => {
-        if (l.id === id) {
-          // Tiếng Việt là bắt buộc không thể tắt
-          if (l.isDefault) return l;
-          return { ...l, isActive: !l.isActive };
-        }
-        return l;
-      }),
-    }));
-  },
-
-  addLanguage: (newLang) => {
-    set((state) => ({
-      languages: [
-        ...state.languages,
-        {
-          ...newLang,
-          id: Math.max(...state.languages.map((l) => l.id), 0) + 1,
-        },
-      ],
-    }));
   },
 
   getActiveLanguages: () => {

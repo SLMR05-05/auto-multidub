@@ -13,8 +13,10 @@ import {
   Route,
   CheckCircle2,
 } from 'lucide-react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { usePlayerStore } from '@/stores/playerStore';
+import TourRouteMap from '@/components/visitor/TourRouteMap';
 
 export default function ToursPage() {
   return <VisitorCatalogContent>{(catalog) => <ToursPageContent {...catalog} />}</VisitorCatalogContent>;
@@ -22,6 +24,8 @@ export default function ToursPage() {
 
 function ToursPageContent({ tours }: VisitorCatalog) {
   const { playPoi } = usePlayerStore();
+  const [routeTourId, setRouteTourId] = useState<number | null>(null);
+  const routeTour = tours.find((tour) => tour.id === routeTourId) ?? null;
 
   return (
     <div className="min-h-screen bg-slate-50/60 pb-28 pt-4 md:pt-8">
@@ -136,10 +140,16 @@ function ToursPageContent({ tours }: VisitorCatalog) {
                 </div>
 
                 {/* Tour Start CTA */}
-                <div className="p-5 md:p-6 pt-0">
+                <div className="p-5 md:p-6 pt-0 flex gap-2">
+                  <button
+                    onClick={() => setRouteTourId(tour.id)}
+                    className="flex items-center justify-center gap-1.5 px-3 py-3 rounded-2xl border border-emerald-200 text-emerald-700 font-bold text-xs hover:bg-emerald-50 transition-colors"
+                  >
+                    <Route className="w-4 h-4" /> Lộ trình
+                  </button>
                   <Link
                     href={`/poi/${firstPoiId || 1}`}
-                    className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 active:scale-98 transition-all"
+                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 active:scale-98 transition-all"
                   >
                     <span>Bắt đầu hành trình Tour</span>
                     <ChevronRight className="w-4 h-4" />
@@ -150,6 +160,10 @@ function ToursPageContent({ tours }: VisitorCatalog) {
           })}
         </div>
       </div>
+
+      {routeTour && (
+        <TourRouteMap name={routeTour.name} stops={routeTour.pois?.map((stop) => stop.poi) ?? []} onClose={() => setRouteTourId(null)} />
+      )}
     </div>
   );
 }

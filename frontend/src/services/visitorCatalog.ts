@@ -74,6 +74,13 @@ function adaptPoi(data: PoiData, media: PoiMedia, requestedLanguage: string): Po
     audioUrl: apiUrl(audio.streamUrl),
     isPrerecorded: true,
   }));
+
+  // Audio fallback chain: selected -> en -> vi (FR-NAR-02 / FR-DET-04)
+  const preferredAudio = audios.find((a) => a.languageCode === requestedLanguage)
+    ?? audios.find((a) => a.languageCode === 'en')
+    ?? audios.find((a) => a.languageCode === 'vi')
+    ?? audios[0];
+  const filteredAudios = preferredAudio ? [preferredAudio] : [];
   const images: PoiImage[] = media.images.map((image) => ({
     id: image.id,
     poiId: id,
@@ -95,7 +102,7 @@ function adaptPoi(data: PoiData, media: PoiMedia, requestedLanguage: string): Po
       id, poiId: id, languageCode, title: name,
       description: data.description ?? '', narrationScript: media.ttsScript ?? '',
     }],
-    audios: audios.filter((audio) => audio.languageCode === requestedLanguage),
+    audios: filteredAudios,
     images,
   };
 }

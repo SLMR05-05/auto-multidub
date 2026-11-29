@@ -21,21 +21,27 @@ public class SyncService {
     private final OfflinePackageRepository packages;
     private final DataVersionService versions;
     private final SystemSettingService settings;
+    private final LanguageService languages;
 
     public SyncService(PoiService poiService, TourService tourService,
                        QrCodeRepository qrCodes, OfflinePackageRepository packages,
-                       DataVersionService versions, SystemSettingService settings) {
+                       DataVersionService versions, SystemSettingService settings,
+                       LanguageService languages) {
         this.poiService = poiService;
         this.tourService = tourService;
         this.qrCodes = qrCodes;
         this.packages = packages;
         this.versions = versions;
         this.settings = settings;
+        this.languages = languages;
     }
 
     @Transactional(readOnly = true)
     public AppConfigResponse config() {
-        return new AppConfigResponse(versions.current(), LanguageCatalog.all(), settings.all());
+        return new AppConfigResponse(versions.current(),
+                languages.publicList().stream().map(l -> new LanguageCatalog.Language(
+                        l.getCode(), l.getName(), l.getNativeName(), l.getLocaleTts())).toList(),
+                settings.all());
     }
 
     @Transactional(readOnly = true)

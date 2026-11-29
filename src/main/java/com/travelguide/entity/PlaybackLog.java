@@ -22,6 +22,9 @@ public class PlaybackLog {
     @Column(name = "device_id", nullable = false, length = 64)
     private String deviceId;
 
+    @Column(name = "user_id")
+    private Long userId;
+
     @Column(name = "poi_id", nullable = false)
     private Long poiId;
 
@@ -93,4 +96,6 @@ public class PlaybackLog {
     public boolean isValidListen() { return validListen; }
     public void setValidListen(boolean validListen) { this.validListen = validListen; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public Long getUserId() { return userId; }
+    public void setUserId(Long userId) { this.userId = userId; }
 }

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TranslationCsvServiceTest {
 
-    private final TranslationCsvService service = new TranslationCsvService(null, null, null);
+    private final TranslationCsvService service = new TranslationCsvService(null, null, null, null, null);
 
     @Test
     void parsesQuotedCommasAndEscapedQuotes() {

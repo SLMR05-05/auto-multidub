@@ -17,6 +17,8 @@ import {
   LogOut,
   Sparkles,
   Smartphone,
+  Settings,
+  Radio,
 } from 'lucide-react';
 
 export default function CmsSidebar() {
@@ -29,6 +31,7 @@ export default function CmsSidebar() {
         { label: 'Bảng điều khiển (Dashboard)', href: '/cms/dashboard', icon: LayoutDashboard },
         { label: 'Bản đồ nhiệt (Heatmap)', href: '/cms/analytics/heatmap', icon: Flame },
         { label: 'Thiết bị truy cập', href: '/cms/devices', icon: Smartphone },
+        { label: 'Nhật ký phát', href: '/cms/playback-logs', icon: Radio },
       ],
     },
     {
@@ -53,6 +56,7 @@ export default function CmsSidebar() {
       title: 'HỆ THỐNG',
       items: [
         { label: 'Tài khoản & Audit Log', href: '/cms/users', icon: Users },
+        { label: 'Cài đặt hệ thống', href: '/cms/settings', icon: Settings },
       ],
     },
   ];

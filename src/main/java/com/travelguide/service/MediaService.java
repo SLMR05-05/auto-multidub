@@ -12,6 +12,7 @@ import com.travelguide.util.HashUtils;
 import net.coobird.thumbnailator.Thumbnails;
 import org.jaudiotagger.audio.AudioFile;
 import org.jaudiotagger.audio.AudioFileIO;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,10 +44,12 @@ public class MediaService {
     private final StorageService storage;
     private final DataVersionService versions;
     private final AuditService audit;
+    private final ApplicationEventPublisher events;
 
     public MediaService(PoiRepository pois, PoiAudioRepository audios, PoiImageRepository images,
                         PoiService poiService, StorageService storage,
-                        DataVersionService versions, AuditService audit) {
+                        DataVersionService versions, AuditService audit,
+                        ApplicationEventPublisher events) {
         this.pois = pois;
         this.audios = audios;
         this.images = images;
@@ -54,6 +57,7 @@ public class MediaService {
         this.storage = storage;
         this.versions = versions;
         this.audit = audit;
+        this.events = events;
     }
 
     @Transactional
@@ -105,13 +109,7 @@ public class MediaService {
         String extension = StorageService.extensionOf(file.getOriginalFilename(), "jpg");
         String normalizedExtension = "jpeg".equals(extension) ? "jpg" : extension;
 
-        Path stored;
-        if ("webp".equals(normalizedExtension)) {
-            // ImageIO/Thumbnailator does not handle WebP without extra native plugins.
-            stored = storage.store(file, storage.imageDirectory(), normalizedExtension);
-        } else {
-            stored = compressImage(file, normalizedExtension);
-        }
+        Path stored = compressImage(file, normalizedExtension);
 
         int sortOrder = images.findMaxSortOrder(poiId) + 1;
         boolean cover = sortOrder == 0;
@@ -221,8 +219,10 @@ public class MediaService {
             pois.save(poi);
         }
         if (poi.getStatus() == PoiStatus.PUBLISHED) {
-            poi.setVersion(versions.next());
+            long version = versions.next();
+            poi.setVersion(version);
             pois.save(poi);
+            events.publishEvent(new CatalogPublished(version));
         }
     }
 
@@ -249,7 +249,7 @@ public class MediaService {
                 Thumbnails.of(in)
                         .size(1600, 1600)
                         .outputQuality(0.82)
-                        .outputFormat("jpg".equals(extension) ? "jpg" : "png")
+                        .outputFormat(extension)
                         .toFile(target.toFile());
             }
             return target;

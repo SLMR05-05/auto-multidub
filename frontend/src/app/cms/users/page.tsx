@@ -3,28 +3,42 @@
 import React, { useEffect, useState } from 'react';
 import { Users, Shield, History, Plus, Lock, CheckCircle, Ban } from 'lucide-react';
 import { AppUser } from '@/types';
-import { listCmsUsers } from '@/services/cmsUsers';
+import { listCmsUsers, createCmsUser, setCmsUserActive, resetCmsUserPassword } from '@/services/cmsUsers';
+import { listCmsAuditLogs, type AuditLogEntry } from '@/services/cmsAudit';
 
 export default function CmsUsersAuditPage() {
   const [users, setUsers] = useState<AppUser[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [showCreate, setShowCreate] = useState(false);
+  const [newEmail, setNewEmail] = useState('');
+  const [newName, setNewName] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [newRole, setNewRole] = useState<AppUser['role']>('EDITOR');
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [createError, setCreateError] = useState('');
 
-  useEffect(() => {
-    const controller = new AbortController();
+  async function load() {
     setLoading(true);
-    listCmsUsers(controller.signal)
-      .then(setUsers)
-      .catch(() => {
-        if (!controller.signal.aborted) setError('Không tải được danh sách người dùng từ Backend.');
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, []);
+    setError('');
+    try {
+      const [u, a] = await Promise.all([
+        listCmsUsers({ search: search || undefined }),
+        listCmsAuditLogs({ page: 0, size: 30 }),
+      ]);
+      setUsers(u);
+      setAuditLogs(a.content);
+    } catch {
+      setError('Không tải được dữ liệu từ Backend.');
+    } finally {
+      setLoading(false);
+    }
+  }
 
-  const auditLogs: { id: number; user: string; action: string; entity: string; detail: string; time: string }[] = [];
+  useEffect(() => { void load(); }, [search]);
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -40,19 +54,22 @@ export default function CmsUsersAuditPage() {
       </div>
 
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
       {loading && <p role="status">Đang tải người dùng…</p>}
 
       {/* Grid: Left = Users list, Right = Immutable Audit Log */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* User RBAC Management */}
         <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3 gap-2 flex-wrap">
             <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
               <Shield className="w-4 h-4 text-emerald-600" />
-              Danh sách nhân sự CMS ({users.length})
+              Danh sách người dùng ({users.length})
             </h2>
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm email/tên..."
+              className="rounded border px-2 py-1 text-xs" />
             <button
-              onClick={() => alert('Mở form tạo tài khoản nhân sự mới!')}
+              onClick={() => setShowCreate(true)}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold text-xs hover:bg-emerald-700"
             >
               <Plus className="w-3.5 h-3.5" /> Thêm User
@@ -84,8 +101,14 @@ export default function CmsUsersAuditPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                  <span className="text-[11px] text-slate-600 font-medium">Hoạt động</span>
+                  <button onClick={async () => { try { setError(''); setNotice(''); await setCmsUserActive(u.id, !u.isActive); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Lỗi'); } }}
+                    className="text-[11px] px-2 py-1 rounded border">
+                    {u.isActive ? 'Khóa' : 'Mở khóa'}
+                  </button>
+                  <button onClick={async () => {
+                    const pw = prompt('Mật khẩu mới:'); if (!pw) return;
+                    try { setError(''); await resetCmsUserPassword(u.id, pw); setNotice(`Đã reset mật khẩu cho ${u.email}`); } catch (e) { setError(e instanceof Error ? e.message : 'Lỗi'); }
+                  }} className="text-[11px] px-2 py-1 rounded border">Reset MK</button>
                 </div>
               </div>
             ))}
@@ -111,20 +134,58 @@ export default function CmsUsersAuditPage() {
                 className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-800">{log.user}</span>
-                  <span className="text-[10px] text-slate-400">{log.time}</span>
+                  <span className="font-bold text-slate-800">{log.actor ?? 'system'}</span>
+                  <span className="text-[10px] text-slate-400">{new Date(log.createdAt).toLocaleString()}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="font-mono font-bold text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
                     {log.action}
                   </span>
-                  <span className="text-slate-600">{log.detail}</span>
+                  <span className="text-slate-600">{log.entityType}#{log.entityId}</span>
                 </div>
               </div>
             ))}
           </div>
         </div>
       </div>
+
+      {showCreate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <form onSubmit={async (e) => {
+            e.preventDefault();
+            setSaving(true);
+            try {
+              await createCmsUser({ email: newEmail, password: newPassword, fullName: newName, role: newRole });
+              setShowCreate(false);
+              setNewEmail(''); setNewName(''); setNewPassword('');
+              setCreateError('');
+              await load();
+            } catch (err) {
+              setCreateError(err instanceof Error ? err.message : 'Tạo thất bại');
+            } finally {
+              setSaving(false);
+            }
+          }} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-6">
+            <h3 className="font-bold text-slate-900">Thêm người dùng</h3>
+            <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Họ tên" className="w-full rounded-xl border px-3 py-2 text-sm" />
+            <input required type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="Email" className="w-full rounded-xl border px-3 py-2 text-sm" />
+            <input required type="password" minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Mật khẩu" className="w-full rounded-xl border px-3 py-2 text-sm" />
+            <select value={newRole} onChange={(e) => setNewRole(e.target.value as any)} className="w-full rounded-xl border px-3 py-2 text-sm">
+              <option value="ADMIN">ADMIN</option>
+              <option value="EDITOR">EDITOR</option>
+              <option value="ANALYST">ANALYST</option>
+              <option value="USER">USER (du khách)</option>
+            </select>
+            {createError && <p role="alert" className="text-xs text-red-700">{createError}</p>}
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setShowCreate(false)} className="flex-1 rounded-xl border py-2 text-sm">Hủy</button>
+              <button disabled={saving} className="flex-1 rounded-xl bg-emerald-600 py-2 text-sm font-semibold text-white">
+                {saving ? 'Đang lưu…' : 'Tạo'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

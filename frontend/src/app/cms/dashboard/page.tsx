@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { getDashboard } from '@/services/cmsAnalytics';
+import { getCmsAssistantStats, type AssistantStats } from '@/services/cmsAssistant';
 import {
   Globe,
   Smartphone,
@@ -20,18 +21,24 @@ import {
 export default function CmsDashboard() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getDashboard>> | null>(null);
   const [error, setError] = useState(false);
+  const [assistantStats, setAssistantStats] = useState<AssistantStats | null>(null);
+  const [languageCode, setLanguageCode] = useState('');
+  const [triggerType, setTriggerType] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
-    getDashboard(controller.signal)
+    getDashboard(controller.signal, { languageCode: languageCode || undefined, triggerType: triggerType || undefined })
       .then((response) => {
         if (!controller.signal.aborted) setData(response);
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
       });
+    getCmsAssistantStats(controller.signal)
+      .then((s) => { if (!controller.signal.aborted) setAssistantStats(s); })
+      .catch(() => { /* ignore */ });
     return () => controller.abort();
-  }, []);
+  }, [languageCode, triggerType]);
 
   if (error) {
     return (
@@ -63,6 +70,13 @@ export default function CmsDashboard() {
     { label: 'Lượt quét QR', value: summary.qrScans, icon: QrCode, color: 'text-amber-600 bg-amber-50' },
     { label: 'Tổng thiết bị', value: summary.totalDevices, icon: Smartphone, color: 'text-purple-600 bg-purple-50' },
   ];
+
+  // Voice AI stats
+  const voiceCards = assistantStats ? [
+    { label: 'Phiên Voice AI', value: assistantStats.sessions },
+    { label: 'Tin nhắn', value: assistantStats.messages },
+    { label: 'User / Assistant', value: `${assistantStats.userMessages} / ${assistantStats.assistantMessages}` },
+  ] : [];
 
   // Nền tảng (Web vs Mobile App)
   const platforms = summary.platformDistribution || {};
@@ -103,6 +117,26 @@ export default function CmsDashboard() {
         </div>
       </header>
 
+      {/* Filters */}
+      <div className="flex flex-wrap gap-2">
+        <select value={languageCode} onChange={(e) => setLanguageCode(e.target.value)} className="rounded border px-2 py-1 text-sm">
+          <option value="">Tất cả ngôn ngữ</option>
+          <option value="vi">vi</option>
+          <option value="en">en</option>
+          <option value="zh-CN">zh-CN</option>
+          <option value="th">th</option>
+          <option value="hi">hi</option>
+          <option value="ko">ko</option>
+          <option value="ja">ja</option>
+        </select>
+        <select value={triggerType} onChange={(e) => setTriggerType(e.target.value)} className="rounded border px-2 py-1 text-sm">
+          <option value="">Tất cả trigger</option>
+          <option value="GPS">GPS</option>
+          <option value="QR">QR</option>
+          <option value="MANUAL">MANUAL</option>
+        </select>
+      </div>
+
       {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {metrics.map(({ label, value, icon: Icon, color }) => (
@@ -117,6 +151,17 @@ export default function CmsDashboard() {
           </div>
         ))}
       </div>
+
+      {assistantStats && (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          {voiceCards.map(({ label, value }) => (
+            <div key={label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <p className="text-xs font-medium text-slate-500">{label}</p>
+              <p className="text-2xl font-bold text-slate-900">{value}</p>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Section: Thống kê Thiết bị & Nền tảng truy cập */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

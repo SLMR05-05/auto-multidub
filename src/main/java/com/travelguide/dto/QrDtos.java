@@ -25,7 +25,8 @@ public class QrDtos {
             boolean active,
             String label,
             long version,
-            LocalDateTime createdAt
+            LocalDateTime createdAt,
+            long scanCount
     ) {
     }
 

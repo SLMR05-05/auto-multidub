@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { VisitorCatalogContent } from '@/components/visitor/VisitorCatalog';
 import type { VisitorCatalog } from '@/services/visitorCatalog';
 import { Poi } from '@/types';
@@ -19,19 +19,43 @@ import {
 import Link from 'next/link';
 import { usePlayerStore } from '@/stores/playerStore';
 import { useFavoriteStore } from '@/stores/favoriteStore';
+import { formatDistance, haversineMeters } from '@/lib/geo';
 
 export default function PoiListPage() {
   return <VisitorCatalogContent>{(catalog) => <PoiListPageContent {...catalog} />}</VisitorCatalogContent>;
 }
 
-function PoiListPageContent({ pois, wards }: VisitorCatalog) {
+function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
   const [search, setSearch] = useState('');
   const [selectedWard, setSelectedWard] = useState<number | 'ALL'>('ALL');
+  const [selectedTour, setSelectedTour] = useState<number | 'ALL'>('ALL');
   const [sortBy, setSortBy] = useState<'DISTANCE' | 'NAME'>('DISTANCE');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [position, setPosition] = useState<{ lat: number; lng: number } | null>(null);
 
   const { playPoi } = usePlayerStore();
   const { isFavorite, toggleFavorite } = useFavoriteStore();
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    const onPosition = (pos: GeolocationPosition) =>
+      setPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+    navigator.geolocation.getCurrentPosition(onPosition, () => undefined, {
+      enableHighAccuracy: false, maximumAge: 60000, timeout: 15000,
+    });
+    const watchId = navigator.geolocation.watchPosition(onPosition, () => undefined, {
+      enableHighAccuracy: false, maximumAge: 60000, timeout: 20000,
+    });
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, []);
+
+  function distanceFor(poi: Poi): number | null {
+    return position ? haversineMeters(position.lat, position.lng, poi.latitude, poi.longitude) : null;
+  }
+
+  const tourPoiIds = selectedTour === 'ALL'
+    ? null
+    : new Set(tours.find((tour) => tour.id === selectedTour)?.pois?.map((stop) => stop.poi.id) ?? []);
 
   let filteredPois = pois.filter((poi) => {
     const matchSearch =
@@ -41,11 +65,14 @@ function PoiListPageContent({ pois, wards }: VisitorCatalog) {
       );
     const matchWard = selectedWard === 'ALL' || poi.wardId === selectedWard;
     const matchFavorite = !onlyFavorites || isFavorite(poi.id);
-    return matchSearch && matchWard && matchFavorite;
+    const matchTour = !tourPoiIds || tourPoiIds.has(poi.id);
+    return matchSearch && matchWard && matchFavorite && matchTour;
   });
 
   if (sortBy === 'NAME') {
     filteredPois = [...filteredPois].sort((a, b) => a.name.localeCompare(b.name));
+  } else if (position) {
+    filteredPois = [...filteredPois].sort((a, b) => distanceFor(a)! - distanceFor(b)!);
   }
 
   return (
@@ -145,16 +172,29 @@ function PoiListPageContent({ pois, wards }: VisitorCatalog) {
               </button>
             ))}
           </div>
+
+          {tours.length > 0 && (
+            <div className="flex items-center gap-2 border-t border-slate-100 pt-2">
+              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider shrink-0">Tuyến tour:</span>
+              <select value={selectedTour} onChange={(e) => setSelectedTour(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
+                className="rounded-xl border border-slate-200 px-2 py-1.5 text-xs text-slate-700">
+                <option value="ALL">Tất cả tuyến</option>
+                {tours.map((tour) => (
+                  <option key={tour.id} value={tour.id}>{tour.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         {/* POI Cards Responsive Grid (Mobile: Stacked, Desktop: 3-4 cols) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-6">
-          {filteredPois.map((poi, idx) => {
+          {filteredPois.map((poi) => {
             const isFav = isFavorite(poi.id);
             const mainImage =
               poi.images?.[0]?.imageUrl ||
               'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=600&q=80';
-            const distanceMeters = (idx + 1) * 45;
+            const distance = distanceFor(poi);
 
             return (
               <div
@@ -176,7 +216,7 @@ function PoiListPageContent({ pois, wards }: VisitorCatalog) {
 
                   {/* Distance badge */}
                   <span className="absolute bottom-1.5 right-1.5 md:bottom-2.5 md:left-2.5 md:right-auto bg-slate-950/75 backdrop-blur-xs text-white text-[10px] font-semibold px-2 py-0.5 rounded-md shadow-xs">
-                    Cách ~{distanceMeters}m
+                    {distance == null ? 'Bật GPS để xem khoảng cách' : `Cách ${formatDistance(distance)}`}
                   </span>
 
                   {/* Favorite button on desktop card */}

@@ -72,6 +72,7 @@ export default function VisitorLeafletMap({
   const tileLayerRef = useRef<any>(null);
   const markersRef = useRef<Map<number, any>>(new Map());
   const circlesRef = useRef<Map<number, any>>(new Map());
+  const clusterGroupRef = useRef<any>(null);
   const userMarkerRef = useRef<any>(null);
   const accuracyCircleRef = useRef<any>(null);
 
@@ -118,6 +119,14 @@ export default function VisitorLeafletMap({
 
       tileLayerRef.current = tile;
       mapInstanceRef.current = map;
+      // Marker clustering (FR-MAP-02)
+      const clusterGroup = (L as any).markerClusterGroup
+        ? (L as any).markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 40 })
+        : null;
+      if (clusterGroup) {
+        map.addLayer(clusterGroup);
+        clusterGroupRef.current = clusterGroup;
+      }
       setMapReady(true);
 
       setTimeout(() => {
@@ -185,16 +194,31 @@ export default function VisitorLeafletMap({
   useEffect(() => {
     if (!mapInstanceRef.current || !mapReady) return;
 
-    import('leaflet').then((L) => {
+    Promise.all([import('leaflet'), import('leaflet.markercluster')]).then(([L]) => {
       const map = mapInstanceRef.current;
       if (!map) return;
+
+      // Determine nearest POI to the user for highlighting (FR-MAP-03)
+      let nearestId: number | null = null;
+      let nearestDistance = Number.POSITIVE_INFINITY;
+      if (userLocation) {
+        for (const p of pois) {
+          const R = 6371000;
+          const dLat = ((p.latitude - userLocation.lat) * Math.PI) / 180;
+          const dLng = ((p.longitude - userLocation.lng) * Math.PI) / 180;
+          const a = Math.sin(dLat / 2) ** 2 + Math.cos((userLocation.lat * Math.PI) / 180) * Math.cos((p.latitude * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+          const d = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+          if (d < nearestDistance) { nearestDistance = d; nearestId = p.id; }
+        }
+      }
 
       const currentPoiIds = new Set(pois.map((p) => p.id));
 
       // Remove obsolete markers and circles
+      const clusterGroup = clusterGroupRef.current;
       for (const [id, marker] of markersRef.current.entries()) {
         if (!currentPoiIds.has(id)) {
-          map.removeLayer(marker);
+          (clusterGroup || map).removeLayer(marker);
           markersRef.current.delete(id);
         }
       }
@@ -208,6 +232,7 @@ export default function VisitorLeafletMap({
       // Add or update POIs
       for (const poi of pois) {
         const isSelected = selectedPoi?.id === poi.id;
+        const isNearest = nearestId === poi.id && !isSelected;
         const radius = poi.radiusMeters || 50;
 
         // Custom HTML Marker Icon
@@ -216,14 +241,16 @@ export default function VisitorLeafletMap({
             <div class="w-8 h-8 rounded-full shadow-lg flex items-center justify-center transition-all ${
               isSelected
                 ? 'bg-emerald-500 text-white scale-125 ring-4 ring-emerald-300/60'
-                : 'bg-white text-emerald-700 hover:scale-110 border border-emerald-600'
+                : isNearest
+                  ? 'bg-amber-500 text-white scale-110 ring-2 ring-amber-300/60'
+                  : 'bg-white text-emerald-700 hover:scale-110 border border-emerald-600'
             }">
               <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 fill-current" viewBox="0 0 24 24">
                 <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/>
               </svg>
             </div>
             <div class="mt-1 whitespace-nowrap bg-slate-900/90 text-white text-[10px] font-semibold px-2 py-0.5 rounded shadow pointer-events-none border border-slate-700">
-              ${poi.name.split('-')[0].trim()}
+              ${poi.name.split('-')[0].trim()}${isNearest ? ' · ' + Math.round(nearestDistance) + 'm' : ''}
             </div>
           </div>
         `;
@@ -238,7 +265,8 @@ export default function VisitorLeafletMap({
         // 1. Marker
         let marker = markersRef.current.get(poi.id);
         if (!marker) {
-          marker = L.marker([poi.latitude, poi.longitude], { icon: customIcon }).addTo(map);
+          marker = L.marker([poi.latitude, poi.longitude], { icon: customIcon });
+          (clusterGroup || map).addLayer(marker);
           marker.on('click', () => onSelectPoi(poi));
           markersRef.current.set(poi.id, marker);
         } else {
@@ -267,7 +295,7 @@ export default function VisitorLeafletMap({
         }
       }
     });
-  }, [pois, selectedPoi, onSelectPoi, mapReady]);
+  }, [pois, selectedPoi, onSelectPoi, mapReady, userLocation]);
 
   // Synchronize User Location Marker and Accuracy Circle
   useEffect(() => {

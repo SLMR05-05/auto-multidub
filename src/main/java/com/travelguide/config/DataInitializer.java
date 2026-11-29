@@ -3,8 +3,10 @@ package com.travelguide.config;
 import com.travelguide.entity.AppUser;
 import com.travelguide.entity.Role;
 import com.travelguide.entity.Ward;
+import com.travelguide.repository.LanguageRepository;
 import com.travelguide.repository.UserRepository;
 import com.travelguide.repository.WardRepository;
+import com.travelguide.service.LanguageService;
 import com.travelguide.service.SystemSettingService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
@@ -20,6 +22,8 @@ public class DataInitializer {
     @Bean
     CommandLineRunner initializeData(UserRepository users,
                                      WardRepository wards,
+                                     LanguageRepository languages,
+                                     LanguageService languageService,
                                      SystemSettingService settings,
                                      PasswordEncoder encoder,
                                      @Value("${app.seed-admin.email:}") String email,
@@ -27,6 +31,7 @@ public class DataInitializer {
                                      @Value("${app.seed-admin.full-name:System Admin}") String fullName) {
         return args -> {
             settings.seedDefaults();
+            languageService.seedDefaults();
 
             if (wards.count() == 0) {
                 wards.saveAll(List.of(

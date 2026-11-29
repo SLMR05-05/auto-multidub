@@ -179,8 +179,8 @@ export function saveVietnamese(id: number, translation: TranslationInput) {
   });
 }
 
-export function archiveCmsPoi(id: number) {
-  return requestCms<{ message: string }>(`/pois/${id}`, { method: 'DELETE' });
+export function archiveCmsPoi(id: number, force = false) {
+  return requestCms<{ message: string }>(`/pois/${id}${force ? '?force=true' : ''}`, { method: 'DELETE' });
 }
 
 export function publishCmsPoi(id: number) {

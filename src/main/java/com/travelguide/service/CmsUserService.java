@@ -29,8 +29,29 @@ public class CmsUserService {
     }
 
     @Transactional(readOnly = true)
-    public List<Response> list() {
-        return users.findAllByOrderByCreatedAtDesc().stream().map(this::toResponse).toList();
+    public List<Response> list(String search, Role role, Boolean active) {
+        return users.findAllByOrderByCreatedAtDesc().stream()
+                .filter(u -> role == null || u.getRole() == role)
+                .filter(u -> active == null || u.isActive() == active)
+                .filter(u -> search == null || search.isBlank()
+                        || (u.getEmail() != null && u.getEmail().toLowerCase().contains(search.trim().toLowerCase()))
+                        || (u.getFullName() != null && u.getFullName().toLowerCase().contains(search.trim().toLowerCase())))
+                .map(this::toResponse).toList();
+    }
+
+    @Transactional
+    public Response setActive(Long id, boolean active) {
+        AppUser user = find(id);
+        AppUser me = currentUser.get();
+        if (user.getId().equals(me.getId()) && !active) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot disable your own account");
+        }
+        Response before = toResponse(user);
+        user.setActive(active);
+        if (!active) user.setLockedUntil(null);
+        user = users.save(user);
+        audit.record("SET_ACTIVE", "CMS_USER", id, before, toResponse(user));
+        return toResponse(user);
     }
 
     @Transactional

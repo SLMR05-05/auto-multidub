@@ -3,14 +3,20 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { archiveCmsPoi, listCmsPois, listCmsWards, poiStatusLabels, type CmsPoi } from '@/services/cmsPois';
+import { listCmsLanguages } from '@/services/cmsLanguages';
+import type { Language } from '@/types';
+import { ApiError } from '@/services/api';
 import { MapPin, Plus, Search, Edit3, Trash2, AlertTriangle, CheckCircle, ExternalLink } from 'lucide-react';
 
 export default function CmsPoiListPage() {
   const [pois, setPois] = useState<CmsPoi[]>([]);
   const [wards, setWards] = useState<Awaited<ReturnType<typeof listCmsWards>>>([]);
+  const [languages, setLanguages] = useState<Language[]>([]);
   const [search, setSearch] = useState('');
   const [wardFilter, setWardFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [missingTranslation, setMissingTranslation] = useState('');
+  const [missingAudio, setMissingAudio] = useState('');
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [revision, setRevision] = useState(0);
@@ -23,6 +29,7 @@ export default function CmsPoiListPage() {
     listCmsWards(controller.signal).then(setWards).catch(() => {
       if (!controller.signal.aborted) setError('Không tải được danh sách phường.');
     });
+    listCmsLanguages(controller.signal).then(setLanguages).catch(() => { /* ignore */ });
     return () => controller.abort();
   }, []);
 
@@ -34,6 +41,8 @@ export default function CmsPoiListPage() {
     if (search.trim()) query.set('search', search.trim());
     if (wardFilter) query.set('wardId', wardFilter);
     if (statusFilter) query.set('status', statusFilter);
+    if (missingTranslation) query.set('missingTranslation', missingTranslation);
+    if (missingAudio) query.set('missingAudio', missingAudio);
     listCmsPois(query, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
@@ -51,7 +60,7 @@ export default function CmsPoiListPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [search, wardFilter, statusFilter, page, revision]);
+  }, [search, wardFilter, statusFilter, missingTranslation, missingAudio, page, revision]);
 
   async function handleDelete(id: number) {
     if (archiving !== null || !window.confirm('Lưu trữ điểm thuyết minh này?')) return;
@@ -60,8 +69,19 @@ export default function CmsPoiListPage() {
     try {
       await archiveCmsPoi(id);
       setRevision((value) => value + 1);
-    } catch {
-      setError('Không lưu trữ được POI. Kiểm tra quyền và các liên kết đang sử dụng điểm này.');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        if (window.confirm('POI đang thuộc Tour hoặc có QR hoạt động. Xóa cưỡng bức?')) {
+          try {
+            await archiveCmsPoi(id, true);
+            setRevision((value) => value + 1);
+          } catch {
+            setError('Không lưu trữ được POI.');
+          }
+        }
+      } else {
+        setError('Không lưu trữ được POI. Kiểm tra quyền và các liên kết đang sử dụng điểm này.');
+      }
     } finally {
       setArchiving(null);
     }
@@ -122,6 +142,16 @@ export default function CmsPoiListPage() {
                 P. {w.name}
               </option>
             ))}
+          </select>
+          <select aria-label="Thiếu bản dịch" value={missingTranslation} onChange={(e) => { setMissingTranslation(e.target.value); setPage(0); }}
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+            <option value="">Thiếu bản dịch: tất cả</option>
+            {languages.map((l) => <option key={l.code} value={l.code}>Thiếu bản dịch {l.code}</option>)}
+          </select>
+          <select aria-label="Thiếu audio" value={missingAudio} onChange={(e) => { setMissingAudio(e.target.value); setPage(0); }}
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+            <option value="">Thiếu audio: tất cả</option>
+            {languages.map((l) => <option key={l.code} value={l.code}>Thiếu audio {l.code}</option>)}
           </select>
         </div>
       </div>

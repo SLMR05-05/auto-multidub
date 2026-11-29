@@ -2,19 +2,30 @@
 
 import { create } from 'zustand';
 import type { Poi, AudioMode } from '@/types';
+import * as offlineDb from '@/lib/offlineDb';
 import { apiUrl } from '@/services/api';
 
+let ephemeralDeviceId = '';
+
+function randomDeviceId(): string {
+  const suffix = typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID().slice(0, 18)
+    : Math.random().toString(36).substring(2, 12);
+  return 'dev-' + suffix;
+}
+
 export function getDeviceId(): string {
-  if (typeof window === 'undefined') return 'web-visitor-default';
+  if (typeof window === 'undefined') return 'dev-ssr';
   try {
     let id = localStorage.getItem('seminar.visitor.device_id');
     if (!id) {
-      id = 'dev-' + (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().slice(0, 18) : Math.random().toString(36).substring(2, 12));
+      id = randomDeviceId();
       localStorage.setItem('seminar.visitor.device_id', id);
     }
     return id;
   } catch {
-    return 'web-visitor-default';
+    if (!ephemeralDeviceId) ephemeralDeviceId = randomDeviceId();
+    return ephemeralDeviceId;
   }
 }
 
@@ -80,6 +91,7 @@ async function reportPlayback(log: {
   triggerType: 'MANUAL' | 'GPS' | 'QR';
   audioMode: 'PRERECORDED' | 'TTS';
   languageCode: string;
+  qrCode?: string;
   startTime: Date;
   listenedSeconds: number;
   completed: boolean;
@@ -95,6 +107,7 @@ async function reportPlayback(log: {
           triggerType: log.triggerType,
           audioMode: log.audioMode,
           languageCode: log.languageCode || 'vi',
+          qrCode: log.qrCode,
           startTime: log.startTime.toISOString().slice(0, 19),
           endTime: new Date().toISOString().slice(0, 19),
           listenedSeconds: Math.max(0, Math.round(log.listenedSeconds)),
@@ -127,7 +140,7 @@ interface PlayerState {
   autoPlayEnabled: boolean;
   cooldowns: Record<number, number>;
 
-  playPoi: (poi: Poi, manual?: boolean, trigger?: 'MANUAL' | 'GPS' | 'QR') => void;
+  playPoi: (poi: Poi, manual?: boolean, trigger?: 'MANUAL' | 'GPS' | 'QR', qrCode?: string) => void;
   pause: () => void;
   resume: () => void;
   stop: () => void;
@@ -141,11 +154,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
   let audio: HTMLAudioElement | null = null;
   let speech: SpeechSynthesisUtterance | null = null;
   let generation = 0;
+  const audioQueue: { poi: Poi; priority: number; enqueuedAt: number }[] = [];
+
   let activeSession: {
     poi: Poi;
     trigger: 'MANUAL' | 'GPS' | 'QR';
     mode: 'PRERECORDED' | 'TTS';
     start: Date;
+    qrCode?: string;
     reported: boolean;
   } | null = null;
 
@@ -164,6 +180,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       triggerType: session.trigger,
       audioMode: session.mode,
       languageCode: lang,
+      qrCode: session.qrCode,
       startTime: session.start,
       listenedSeconds: completed && Number.isFinite(audio?.duration) ? Math.round(audio!.duration) : listened,
       completed,
@@ -193,7 +210,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
   }
 
   function markStarted(poi: Poi) {
-    set((state) => ({ isPlaying: true, error: null, cooldowns: { ...state.cooldowns, [poi.id]: Date.now() } }));
+    set((state) => {
+      const cooldowns = { ...state.cooldowns, [poi.id]: Date.now() };
+      try { localStorage.setItem('seminar.cooldowns', JSON.stringify(cooldowns)); } catch { /* ignore */ }
+      return { isPlaying: true, error: null, cooldowns };
+    });
   }
 
   function startSpeech(poi: Poi) {
@@ -233,18 +254,61 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     playbackRate: 1,
     error: null,
     autoPlayEnabled: true,
-    cooldowns: {},
+    cooldowns: (typeof window !== 'undefined' ? (() => { try { return JSON.parse(localStorage.getItem('seminar.cooldowns') || '{}'); } catch { return {}; } })() : {}),
 
     isCooldown: (poiId) => {
       const lastPlayed = get().cooldowns[poiId];
       return lastPlayed != null && Date.now() - lastPlayed < 30 * 60 * 1000;
     },
 
-    playPoi: (poi, manual = false, trigger) => {
-      if (!manual && get().isCooldown(poi.id)) return;
+    playPoi: async (poi, manual = false, trigger, qrCode) => {
+      const triggerType: 'MANUAL' | 'GPS' | 'QR' = trigger ?? (manual ? 'MANUAL' : 'GPS');
+      // GPS auto-play respects queue: if audio is playing, enqueue instead of interrupting.
+      if (triggerType === 'GPS' && get().isPlaying) {
+        if (audioQueue.length < 3) {
+          audioQueue.push({ poi, priority: poi.priority ?? 3, enqueuedAt: Date.now() });
+          audioQueue.sort((a, b) => b.priority - a.priority || a.enqueuedAt - b.enqueuedAt);
+        }
+        return;
+      }
+      // Manual/QR clears the queue and plays immediately.
+      if (triggerType !== 'GPS') audioQueue.length = 0;
+      if (!manual && triggerType === 'GPS' && get().isCooldown(poi.id)) return;
+
+      // Offline media resolution: prefer cached blob when offline
+      const source0 = poi.audios?.[0];
+      if (source0?.audioUrl && typeof caches !== 'undefined') {
+        try {
+          const basename = source0.audioUrl.split('/').pop();
+          if (basename) {
+            const cacheNames = await caches.keys();
+            for (const name of cacheNames) {
+              const cache = await caches.open(name);
+              const requests = await cache.keys();
+              const match = requests.find((r) => r.url.endsWith('/' + basename) || r.url.endsWith(basename));
+              if (match) {
+                const resp = await cache.match(match);
+                if (resp) {
+                  const blob = await resp.blob();
+                  source0.audioUrl = URL.createObjectURL(blob);
+                  break;
+                }
+              }
+            }
+            // IndexedDB fallback
+            if (source0.audioUrl && source0.audioUrl.startsWith('http')) {
+              const keys = await offlineDb.getAllPackages().catch(() => []);
+              for (const pkg of keys) {
+                const blob = await offlineDb.getFile(pkg.id, basename).catch(() => null);
+                if (blob) { source0.audioUrl = URL.createObjectURL(blob); break; }
+              }
+            }
+          }
+        } catch { /* ignore */ }
+      }
+
       release();
       const source = poi.audios?.[0];
-      const triggerType: 'MANUAL' | 'GPS' | 'QR' = trigger ?? (manual ? 'MANUAL' : 'GPS');
       const mode: 'PRERECORDED' | 'TTS' = source ? 'PRERECORDED' : 'TTS';
 
       activeSession = {
@@ -252,6 +316,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         trigger: triggerType,
         mode,
         start: new Date(),
+        qrCode,
         reported: false,
       };
 
@@ -279,6 +344,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         if (audio === player) {
           flushPlayback(true);
           set({ isPlaying: false });
+          // process queued GPS items (TTL 60s)
+          const now = Date.now();
+          while (audioQueue.length > 0 && now - audioQueue[0].enqueuedAt > 60000) audioQueue.shift();
+          const next = audioQueue.shift();
+          if (next) {
+            setTimeout(() => get().playPoi(next.poi, false, 'GPS'), 0);
+          }
         }
       });
       player.addEventListener('error', () => {

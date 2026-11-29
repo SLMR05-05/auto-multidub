@@ -134,6 +134,7 @@ class ApiFlowTests {
                         .content("{\"poiId\":%d,\"label\":\"Trạm Bến Nhà Rồng\"}".formatted(poiId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").isString())
+                .andExpect(jsonPath("$.scanCount").value(0))
                 .andReturn();
         String qrCode = json(qr).get("code").asText();
         long qrId = json(qr).get("id").asLong();
@@ -186,6 +187,11 @@ class ApiFlowTests {
                         .content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.duplicates").value(1));
+
+        mvc.perform(get("/api/v1/admin/qr-codes/" + qrId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scanCount").value(1));
 
         mvc.perform(get("/api/v1/admin/analytics/dashboard")
                         .header("Authorization", "Bearer " + token))

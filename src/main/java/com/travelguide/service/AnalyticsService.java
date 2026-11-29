@@ -13,6 +13,7 @@ import com.travelguide.repository.LocationPointRepository;
 import com.travelguide.repository.PlaybackLogRepository;
 import com.travelguide.repository.PoiRepository;
 import com.travelguide.repository.QrCodeRepository;
+import com.travelguide.repository.TourPoiRepository;
 import com.travelguide.repository.TrackingSessionRepository;
 import com.travelguide.util.GeoUtils;
 import org.springframework.http.HttpStatus;
@@ -35,23 +36,32 @@ public class AnalyticsService {
     private final PoiRepository pois;
     private final QrCodeRepository qrCodes;
     private final DeviceRepository deviceRepository;
+    private final TourPoiRepository tourPois;
 
     public AnalyticsService(PlaybackLogRepository playbackLogs, TrackingSessionRepository sessions,
                             LocationPointRepository locationPoints, PoiRepository pois,
                             QrCodeRepository qrCodes) {
-        this(playbackLogs, sessions, locationPoints, pois, qrCodes, null);
+        this(playbackLogs, sessions, locationPoints, pois, qrCodes, null, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
     public AnalyticsService(PlaybackLogRepository playbackLogs, TrackingSessionRepository sessions,
                             LocationPointRepository locationPoints, PoiRepository pois,
                             QrCodeRepository qrCodes, DeviceRepository deviceRepository) {
+        this(playbackLogs, sessions, locationPoints, pois, qrCodes, deviceRepository, null);
+    }
+
+    public AnalyticsService(PlaybackLogRepository playbackLogs, TrackingSessionRepository sessions,
+                            LocationPointRepository locationPoints, PoiRepository pois,
+                            QrCodeRepository qrCodes, DeviceRepository deviceRepository,
+                            TourPoiRepository tourPois) {
         this.playbackLogs = playbackLogs;
         this.sessions = sessions;
         this.locationPoints = locationPoints;
         this.pois = pois;
         this.qrCodes = qrCodes;
         this.deviceRepository = deviceRepository;
+        this.tourPois = tourPois;
     }
 
     @Transactional(readOnly = true)
@@ -103,10 +113,22 @@ public class AnalyticsService {
     }
 
     @Transactional(readOnly = true)
-    public TopPoisResponse topPois(LocalDate from, LocalDate to, int limit) {
+    public TopPoisResponse topPois(LocalDate from, LocalDate to, int limit,
+                                  String languageCode, TriggerType triggerType, Long tourId) {
         Range range = range(from, to);
         int safeLimit = Math.min(Math.max(limit, 1), 50);
-        List<PlaybackLog> valid = logs(range).stream().filter(PlaybackLog::isValidListen).toList();
+        List<PlaybackLog> valid = logs(range).stream()
+                .filter(PlaybackLog::isValidListen)
+                .filter(l -> languageCode == null || languageCode.isBlank()
+                        || languageCode.equalsIgnoreCase(l.getLanguageCode()))
+                .filter(l -> triggerType == null || triggerType == l.getTriggerType())
+                .filter(l -> {
+                    if (tourId == null || tourPois == null) return true;
+                    // filter by POI membership in tour
+                    return tourPois.findByTourIdOrderByOrderIndexAsc(tourId).stream()
+                            .anyMatch(tp -> tp.getPoi().getId().equals(l.getPoiId()));
+                })
+                .toList();
 
         Map<Long, List<PlaybackLog>> byPoi = valid.stream()
                 .collect(Collectors.groupingBy(PlaybackLog::getPoiId));
@@ -132,17 +154,53 @@ public class AnalyticsService {
 
     @Transactional(readOnly = true)
     public HeatmapResponse heatmap(LocalDate from, LocalDate to, Double cellSize, Integer minDevices) {
+        return heatmap(from, to, cellSize, minDevices, null, null, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public HeatmapResponse heatmap(LocalDate from, LocalDate to, Double cellSize, Integer minDevices,
+                                   Integer hourFrom, Integer hourTo, Integer dayOfWeek, Long tourId) {
         Range range = range(from, to);
         double cell = cellSize == null ? 0.001 : cellSize;
         if (cell < 0.0001 || cell > 0.1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "cellSize must be between 0.0001 and 0.1 degrees");
         }
+        if (hourFrom != null && (hourFrom < 0 || hourFrom > 23)
+                || hourTo != null && (hourTo < 0 || hourTo > 23)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "hour must be between 0 and 23");
+        }
+        if (hourFrom != null && hourTo != null && hourFrom > hourTo) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "hourFrom must not exceed hourTo");
+        }
+        if (dayOfWeek != null && (dayOfWeek < 1 || dayOfWeek > 7)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "dayOfWeek must be between 1 (Mon) and 7 (Sun)");
+        }
         // Never allow a caller to lower the privacy floor below five devices.
         int minimum = minDevices == null ? 5 : Math.max(minDevices, 5);
 
+        Set<String> tourDevices = null;
+        if (tourId != null) {
+            if (tourPois == null) {
+                tourDevices = Set.of();
+            } else {
+                Set<Long> tourPoiIds = tourPois.findByTourIdOrderByOrderIndexAsc(tourId).stream()
+                        .map(tp -> tp.getPoi().getId()).collect(Collectors.toSet());
+                tourDevices = logs(range).stream()
+                        .filter(log -> tourPoiIds.contains(log.getPoiId()))
+                        .map(PlaybackLog::getDeviceId).collect(Collectors.toSet());
+            }
+        }
+
+        Set<String> allowedDevices = tourDevices;
         List<LocationPoint> points = locationPoints
-                .findByRecordedAtBetweenOrderBySessionIdAscRecordedAtAsc(range.fromTime(), range.toTime());
+                .findByRecordedAtBetweenOrderBySessionIdAscRecordedAtAsc(range.fromTime(), range.toTime())
+                .stream()
+                .filter(point -> hourFrom == null || point.getRecordedAt().getHour() >= hourFrom)
+                .filter(point -> hourTo == null || point.getRecordedAt().getHour() <= hourTo)
+                .filter(point -> dayOfWeek == null || point.getRecordedAt().getDayOfWeek().getValue() == dayOfWeek)
+                .filter(point -> allowedDevices == null || allowedDevices.contains(point.getDeviceId()))
+                .toList();
         Map<String, List<LocationPoint>> bySession = points.stream()
                 .collect(Collectors.groupingBy(LocationPoint::getSessionId, LinkedHashMap::new, Collectors.toList()));
 
@@ -240,7 +298,7 @@ public class AnalyticsService {
     @Transactional(readOnly = true)
     public String exportCsv(LocalDate from, LocalDate to) {
         DashboardResponse dashboard = dashboard(from, to);
-        TopPoisResponse top = topPois(from, to, 50);
+        TopPoisResponse top = topPois(from, to, 50, null, null, null);
         StringBuilder csv = new StringBuilder();
         csv.append("metric,value\n");
         csv.append("from,").append(csv(dashboard.from().toString())).append('\n');

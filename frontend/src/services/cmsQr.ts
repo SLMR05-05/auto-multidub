@@ -14,6 +14,7 @@ interface QrResponse {
   label: string;
   version: number;
   createdAt: string;
+  scanCount: number;
 }
 
 export interface QrInput {
@@ -30,7 +31,7 @@ function adapt(response: QrResponse): QrCode {
     busStopId: response.busStopId ?? undefined,
     label: response.label,
     isActive: response.active,
-    scanCount: 0,
+    scanCount: response.scanCount,
     url: response.url,
     createdAt: response.createdAt,
     poi: response.poiName ? ({ id: response.poiId ?? 0, name: response.poiName } as any) : undefined,
@@ -38,8 +39,18 @@ function adapt(response: QrResponse): QrCode {
   };
 }
 
+export interface QrScanStat { qrId: number; code: string | null; label: string | null; poiId: number | null; busStopId: number | null; scans: number }
+
 export function listCmsQrCodes(signal?: AbortSignal) {
   return requestCms<QrResponse[]>('/qr-codes', { signal }).then((items) => items.map(adapt));
+}
+
+export function getCmsQrStats(from?: string, to?: string, signal?: AbortSignal) {
+  const query = new URLSearchParams();
+  if (from) query.set('from', from);
+  if (to) query.set('to', to);
+  const qs = query.toString();
+  return requestCms<QrScanStat[]>(`/qr-codes/stats${qs ? `?${qs}` : ''}`, { signal });
 }
 
 export function createCmsQrCode(input: QrInput) {

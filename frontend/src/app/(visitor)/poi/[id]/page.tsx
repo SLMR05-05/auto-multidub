@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { VisitorCatalogContent } from '@/components/visitor/VisitorCatalog';
+import type { VisitorCatalog } from '@/services/visitorCatalog';
 import type { Poi } from '@/types';
 import GoogleDirectionsModal from '@/components/visitor/GoogleDirectionsModal';
 import { usePlayerStore } from '@/stores/playerStore';
@@ -35,17 +36,17 @@ export default function PoiDetailPage() {
   const { id } = useParams<{ id: string }>();
   return (
     <VisitorCatalogContent>
-      {({ pois }) => {
+      {({ pois, tours }) => {
         const poi = pois.find((item) => String(item.id) === id);
         return poi
-          ? <PoiDetailContent key={poi.id} poi={poi} pois={pois} />
+          ? <PoiDetailContent key={poi.id} poi={poi} pois={pois} tours={tours} />
           : <p role="alert" className="p-6">Không tìm thấy điểm thuyết minh.</p>;
       }}
     </VisitorCatalogContent>
   );
 }
 
-function PoiDetailContent({ poi, pois }: { poi: Poi; pois: Poi[] }) {
+function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: VisitorCatalog['tours'] }) {
   const router = useRouter();
 
   const [activeImageIdx, setActiveImageIdx] = useState(0);
@@ -65,6 +66,8 @@ function PoiDetailContent({ poi, pois }: { poi: Poi; pois: Poi[] }) {
     poi.translations?.find((t) => t.languageCode === currentLang) ||
     poi.translations?.find((t) => t.languageCode === 'vi') ||
     poi.translations?.[0];
+  const isTranslationFallback = !!translation && translation.languageCode !== currentLang;
+  const relatedTours = tours.filter((tour) => tour.pois?.some((stop) => stop.poi.id === poi.id));
 
   const handleAskAI = (presetQuestion: string) => {
     sendMessage(presetQuestion, poi.id, currentLang);
@@ -190,6 +193,11 @@ function PoiDetailContent({ poi, pois }: { poi: Poi; pois: Poi[] }) {
               <h1 className="text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight">
                 {translation?.title || poi.name}
               </h1>
+              {isTranslationFallback && (
+                <span className="mt-2 inline-block rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 border border-amber-200">
+                  Chưa có bản dịch {currentLang.toUpperCase()} — đang hiển thị {translation!.languageCode.toUpperCase()}
+                </span>
+              )}
               <p className="text-xs text-slate-400 mt-1">
                 Tọa độ GPS: {poi.latitude.toFixed(4)}°N, {poi.longitude.toFixed(4)}°E
               </p>
@@ -412,6 +420,24 @@ function PoiDetailContent({ poi, pois }: { poi: Poi; pois: Poi[] }) {
                 </div>
               </form>
             </div>
+
+            {relatedTours.length > 0 && (
+              <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
+                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <Compass className="w-4 h-4 text-emerald-600" />
+                  Thuộc tour tham quan
+                </h3>
+                <div className="space-y-2">
+                  {relatedTours.map((tour) => (
+                    <Link key={tour.id} href="/tours"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2 text-xs hover:bg-slate-50">
+                      <span className="font-semibold text-slate-800 truncate">{tour.name}</span>
+                      <span className="text-slate-400 shrink-0">{tour.pois?.length ?? 0} trạm</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Nearby POIs in District 4 */}
             <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">

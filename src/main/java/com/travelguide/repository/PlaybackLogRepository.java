@@ -17,9 +17,13 @@ public interface PlaybackLogRepository extends JpaRepository<PlaybackLog, String
 
     List<PlaybackLog> findByDeviceIdOrderByStartTimeAsc(String deviceId);
 
+    List<PlaybackLog> findByUserIdOrderByStartTimeDesc(Long userId);
+
     long deleteByStartTimeBefore(LocalDateTime cutoff);
 
     long countByDeviceId(String deviceId);
+
+    long countByQrIdAndTriggerType(Long qrId, TriggerType triggerType);
 
     void deleteByDeviceId(String deviceId);
 

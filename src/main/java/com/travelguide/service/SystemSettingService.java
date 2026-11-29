@@ -55,9 +55,11 @@ public class SystemSettingService {
     }
 
     private final SystemSettingRepository settings;
+    private final AuditService audit;
 
-    public SystemSettingService(SystemSettingRepository settings) {
+    public SystemSettingService(SystemSettingRepository settings, AuditService audit) {
         this.settings = settings;
+        this.audit = audit;
     }
 
     @Transactional
@@ -112,8 +114,11 @@ public class SystemSettingService {
             created.setKey(key);
             return created;
         });
+        String before = setting.getValue();
         setting.setValue(value);
         setting.setUpdatedAt(LocalDateTime.now());
         settings.save(setting);
+        audit.record("UPDATE", "SYSTEM_SETTING", key, before,
+                Map.of("key", key, "value", value));
     }
 }

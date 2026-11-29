@@ -1,6 +1,7 @@
 package com.travelguide.controller;
 
 import com.travelguide.dto.AnalyticsDtos.*;
+import com.travelguide.entity.TriggerType;
 import com.travelguide.service.AnalyticsService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -31,16 +32,23 @@ public class AdminAnalyticsController {
     @GetMapping("/top-pois")
     public TopPoisResponse topPois(@RequestParam(required = false) LocalDate from,
                                    @RequestParam(required = false) LocalDate to,
-                                   @RequestParam(defaultValue = "10") int limit) {
-        return analytics.topPois(from, to, limit);
+                                   @RequestParam(defaultValue = "10") int limit,
+                                   @RequestParam(required = false) String languageCode,
+                                   @RequestParam(required = false) TriggerType triggerType,
+                                   @RequestParam(required = false) Long tourId) {
+        return analytics.topPois(from, to, limit, languageCode, triggerType, tourId);
     }
 
     @GetMapping("/heatmap")
     public HeatmapResponse heatmap(@RequestParam(required = false) LocalDate from,
                                    @RequestParam(required = false) LocalDate to,
                                    @RequestParam(required = false) Double cellSize,
-                                   @RequestParam(required = false) Integer minDevices) {
-        return analytics.heatmap(from, to, cellSize, minDevices);
+                                   @RequestParam(required = false) Integer minDevices,
+                                   @RequestParam(required = false) Integer hourFrom,
+                                   @RequestParam(required = false) Integer hourTo,
+                                   @RequestParam(required = false) Integer dayOfWeek,
+                                   @RequestParam(required = false) Long tourId) {
+        return analytics.heatmap(from, to, cellSize, minDevices, hourFrom, hourTo, dayOfWeek, tourId);
     }
 
     @GetMapping("/transitions")

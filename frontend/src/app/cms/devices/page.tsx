@@ -26,6 +26,7 @@ export default function CmsDevicesPage() {
   const [data, setData] = useState<AdminDeviceSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   // Filters
   const [search, setSearch] = useState('');
@@ -90,7 +91,7 @@ export default function CmsDevicesPage() {
       }
       fetchDevices();
     } catch {
-      alert('Không thể xóa dữ liệu thiết bị. Vui lòng kiểm tra quyền Admin.');
+      setActionError('Không thể xóa dữ liệu thiết bị. Vui lòng kiểm tra quyền Admin.');
     } finally {
       setDeletingId(null);
     }
@@ -335,6 +336,7 @@ export default function CmsDevicesPage() {
       </div>
 
       {/* Devices List Table */}
+      {actionError && <p role="alert" className="text-sm text-red-700">{actionError}</p>}
       <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
         {error ? (
           <div className="p-8 text-center text-red-600 text-sm">

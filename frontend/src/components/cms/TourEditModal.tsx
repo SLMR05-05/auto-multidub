@@ -18,6 +18,7 @@ import {
   MoveUp,
   MoveDown,
   Trash2,
+  GripVertical,
   Plus,
   Save,
   Clock,
@@ -26,6 +27,9 @@ import {
   AlertCircle,
   Eye,
 } from 'lucide-react';
+import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 const TourOsmMap = dynamic(() => import('@/components/cms/TourOsmMap'), {
   ssr: false,
@@ -43,6 +47,21 @@ interface TourEditModalProps {
   initialTour: Tour | null;
   poiOptions: Poi[];
   onSaveSuccess: (savedTour: Tour) => void;
+}
+
+function SortableStop({ id, children }: { id: number; children: React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id });
+  const style = { transform: CSS.Transform.toString(transform), transition };
+  return (
+    <div ref={setNodeRef} style={style} {...attributes}>
+      <div className="flex items-start gap-2">
+        <button type="button" {...listeners} className="mt-3 cursor-grab text-slate-400 hover:text-slate-600" aria-label="Kéo để sắp xếp">
+          <GripVertical className="w-4 h-4" />
+        </button>
+        <div className="flex-1">{children}</div>
+      </div>
+    </div>
+  );
 }
 
 export default function TourEditModal({
@@ -153,6 +172,21 @@ export default function TourEditModal({
     setFormData({ ...formData, pois: reordered });
   };
 
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+
+  const handleDragEnd = (event: any) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = formData.pois.findIndex((i) => i.poi.id === active.id);
+    const newIndex = formData.pois.findIndex((i) => i.poi.id === over.id);
+    if (oldIndex < 0 || newIndex < 0) return;
+    const updated = [...formData.pois];
+    const [moved] = updated.splice(oldIndex, 1);
+    updated.splice(newIndex, 0, moved);
+    const reordered = updated.map((item, idx) => ({ ...item, orderIndex: idx + 1 }));
+    setFormData({ ...formData, pois: reordered });
+  };
+
   const removePoi = (index: number) => {
     const updated = formData.pois
       .filter((_, idx) => idx !== index)
@@ -167,7 +201,7 @@ export default function TourEditModal({
     const poiObj = poiOptions.find((p) => p.id === availablePoiToAdd);
     if (!poiObj) return;
     if (formData.pois.some((item) => item.poi.id === poiObj.id)) {
-      alert('Điểm POI này đã có trong lộ trình tour!');
+      setErrorMsg('Điểm POI này đã có trong lộ trình tour!');
       return;
     }
     const updated = [
@@ -383,19 +417,21 @@ export default function TourEditModal({
             </div>
 
             {/* List of stops */}
-            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-              {formData.pois.map((item, idx) => {
-                const isActive = activePoiId === item.poi.id;
-                return (
-                  <div
-                    key={item.poi.id}
-                    onClick={() => setActivePoiId(item.poi.id)}
-                    className={`flex items-center justify-between p-3 rounded-xl cursor-pointer transition border ${
-                      isActive
-                        ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-400 dark:border-amber-600 shadow-sm ring-1 ring-amber-400'
-                        : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                    }`}
-                  >
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+              <SortableContext items={formData.pois.map((i) => i.poi.id)} strategy={verticalListSortingStrategy}>
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {formData.pois.map((item, idx) => {
+                    const isActive = activePoiId === item.poi.id;
+                    return (
+                      <SortableStop key={item.poi.id} id={item.poi.id}>
+                        <div
+                          onClick={() => setActivePoiId(item.poi.id)}
+                          className={`flex items-center justify-between p-3 rounded-xl cursor-pointer transition border ${
+                            isActive
+                              ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-400 dark:border-amber-600 shadow-sm ring-1 ring-amber-400'
+                              : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                          }`}
+                        >
                     <div className="flex items-center gap-3 min-w-0">
                       <div
                         className={`w-7 h-7 rounded-full font-bold text-xs flex items-center justify-center flex-shrink-0 transition ${
@@ -450,15 +486,18 @@ export default function TourEditModal({
                       </button>
                     </div>
                   </div>
+                    </SortableStop>
                 );
               })}
+              </div>
 
               {formData.pois.length === 0 && (
                 <div className="p-6 text-center text-slate-400 text-xs border border-dashed border-slate-300 dark:border-slate-700 rounded-xl">
                   Chưa có điểm POI nào. Hãy chọn điểm từ danh sách trên để thêm vào lộ trình.
                 </div>
               )}
-            </div>
+            </SortableContext>
+          </DndContext>
 
             {/* Real-time OpenStreetMap preview inside modal */}
             {formData.pois.length > 0 && (

@@ -213,7 +213,7 @@ export default function CmsTourPlannerPage() {
         setActivePoiId(nextTour?.pois?.[0]?.poi.id || null);
       }
     } catch {
-      alert('Không xóa được tour. Kiểm tra quyền CMS và kết nối.');
+      setError('Không xóa được tour. Kiểm tra quyền CMS và kết nối.');
     }
   };
 
