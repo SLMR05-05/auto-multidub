@@ -1,12 +1,19 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ApiError, apiUrl } from '@/services/api';
 import { clearCmsSession, publishCatalog, readCmsSession, type PublishResult } from '@/services/cms';
 import { listAllCmsPois, poiStatusLabels, type CmsPoi } from '@/services/cmsPois';
-import { listCmsPackages, retryCmsPackage, type OfflinePackage } from '@/services/cmsPackages';
+import {
+  listCmsPackages, createCmsPackage, deleteCmsPackage, pruneCmsPackages,
+  retryCmsPackage, type OfflinePackage,
+} from '@/services/cmsPackages';
+import { listPublicLanguages } from '@/services/cmsLanguages';
+import { listCmsTours } from '@/services/cmsTours';
+import { listCmsWards } from '@/services/cmsGeography';
+import type { Language, Tour, Ward } from '@/types';
 
 export default function CmsPublishPage() {
   const router = useRouter();
@@ -21,6 +28,34 @@ export default function CmsPublishPage() {
   const [revision, setRevision] = useState(0);
   const [filter, setFilter] = useState('UNPUBLISHED');
   const [retrying, setRetrying] = useState<number | null>(null);
+  const [languages, setLanguages] = useState<Language[]>([]);
+  const [tours, setTours] = useState<Tour[]>([]);
+  const [wards, setWards] = useState<Ward[]>([]);
+  const [scope, setScope] = useState<'ALL' | 'TOUR' | 'WARD'>('ALL');
+  const [builder, setBuilder] = useState({ name: '', languageCode: 'vi', tourId: '', wardId: '' });
+  const [creating, setCreating] = useState(false);
+  const [builderNotice, setBuilderNotice] = useState('');
+  const [deletingPackage, setDeletingPackage] = useState<number | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      listPublicLanguages(controller.signal),
+      listCmsTours({ status: 'PUBLISHED', page: 0, size: 200 }, controller.signal),
+      listCmsWards(controller.signal),
+    ]).then(([languageItems, tourPage, wardItems]) => {
+      if (controller.signal.aborted) return;
+      setLanguages(languageItems);
+      setTours(tourPage.content);
+      setWards(wardItems);
+      setBuilder((current) => ({
+        ...current,
+        languageCode: languageItems.some((item) => item.code === current.languageCode)
+          ? current.languageCode : (languageItems[0]?.code ?? 'vi'),
+      }));
+    }).catch(() => { /* builder sections stay empty; publishing still works */ });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -75,8 +110,65 @@ export default function CmsPublishPage() {
     } finally { setPending(false); }
   }
 
+  async function handleCreatePackage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (creating) return;
+    if (scope === 'TOUR' && !builder.tourId) { setPackageError('Chọn tour cần đóng gói.'); return; }
+    if (scope === 'WARD' && !builder.wardId) { setPackageError('Chọn phường cần đóng gói.'); return; }
+    setCreating(true); setPackageError(''); setBuilderNotice('');
+    try {
+      await createCmsPackage({
+        name: builder.name.trim() || `Dữ liệu tham quan · ${builder.languageCode}`,
+        languageCode: builder.languageCode,
+        ...(scope === 'TOUR' ? { tourId: Number(builder.tourId) } : {}),
+        ...(scope === 'WARD' ? { wardId: Number(builder.wardId) } : {}),
+      });
+      setBuilderNotice('Đã tạo gói offline. Danh sách bên dưới sẽ tự cập nhật.');
+      setBuilder((current) => ({ ...current, name: '' }));
+      setRevision((value) => value + 1);
+    } catch (failure) {
+      setPackageError(failure instanceof Error ? failure.message : 'Không tạo được gói offline.');
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function handleDeletePackage(pkg: OfflinePackage) {
+    if (!window.confirm(`Xóa gói ${pkg.code} (${pkg.languageCode})?`)) return;
+    setDeletingPackage(pkg.id); setPackageError('');
+    try {
+      await deleteCmsPackage(pkg.id);
+      setPackages((current) => current.filter((item) => item.id !== pkg.id));
+    } catch (failure) {
+      setPackageError(failure instanceof Error ? failure.message : 'Không xóa được gói.');
+    } finally {
+      setDeletingPackage(null);
+    }
+  }
+
+  async function handlePrunePackages() {
+    if (!window.confirm('Dọn các gói READY cũ, giữ bản mới nhất cho mỗi ngôn ngữ và phạm vi?')) return;
+    setPackageError('');
+    try {
+      const result = await pruneCmsPackages();
+      setRevision((value) => value + 1);
+      setBuilderNotice(result.message);
+    } catch (failure) {
+      setPackageError(failure instanceof Error ? failure.message : 'Không dọn được gói cũ.');
+    }
+  }
+
   const visible = pois.filter((poi) => filter === 'ALL' || (filter === 'UNPUBLISHED'
     ? poi.status === 'DRAFT' || poi.status === 'READY' : poi.status === filter));
+
+  const displayPackages = Array.from(packages.reduce((latest, pkg) => {
+    const key = `${pkg.languageCode}:${pkg.tourId ?? 'all'}:${pkg.wardId ?? 'all'}`;
+    const current = latest.get(key);
+    if (!current || (current.status !== 'READY' && pkg.status === 'READY')) {
+      latest.set(key, pkg);
+    }
+    return latest;
+  }, new Map<string, OfflinePackage>()).values());
 
   return <div className="max-w-6xl space-y-6">
     <section className="space-y-4 rounded-2xl border bg-white p-6">
@@ -136,22 +228,120 @@ export default function CmsPublishPage() {
     </section>
 
     <section className="space-y-4 rounded-2xl border bg-white p-6">
-      <h2 className="text-lg font-bold">Gói offline</h2>
-      <p className="text-sm text-slate-500">Tự cập nhật mỗi 5 giây. Phiên bản của gói là phiên bản snapshot thực tế khi bắt đầu tạo.</p>
+      <div>
+        <h2 className="text-lg font-bold">Tạo gói offline theo phạm vi</h2>
+        <p className="text-sm text-slate-500">
+          Chọn ngôn ngữ và phạm vi dữ liệu đã xuất bản. Gói được tạo ngay và có thể tải ở bảng bên dưới.
+        </p>
+      </div>
+      <form onSubmit={(event) => void handleCreatePackage(event)} className="grid gap-3 md:grid-cols-2">
+        <label className="text-xs font-semibold text-slate-600">
+          Tên gói
+          <input
+            value={builder.name}
+            onChange={(event) => setBuilder((current) => ({ ...current, name: event.target.value }))}
+            placeholder={`Dữ liệu tham quan · ${builder.languageCode}`}
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          />
+        </label>
+        <label className="text-xs font-semibold text-slate-600">
+          Ngôn ngữ
+          <select
+            value={builder.languageCode}
+            onChange={(event) => setBuilder((current) => ({ ...current, languageCode: event.target.value }))}
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          >
+            {languages.map((language) => (
+              <option key={language.code} value={language.code}>{language.nativeName} ({language.code})</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-slate-600">
+          Phạm vi
+          <select
+            value={scope}
+            onChange={(event) => setScope(event.target.value as 'ALL' | 'TOUR' | 'WARD')}
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          >
+            <option value="ALL">Toàn bộ POI đã xuất bản</option>
+            <option value="TOUR">Theo tuyến tour</option>
+            <option value="WARD">Theo phường</option>
+          </select>
+        </label>
+        {scope === 'TOUR' && (
+          <label className="text-xs font-semibold text-slate-600">
+            Tour đã xuất bản
+            <select
+              value={builder.tourId}
+              onChange={(event) => setBuilder((current) => ({ ...current, tourId: event.target.value }))}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            >
+              <option value="">Chọn tour…</option>
+              {tours.map((tour) => <option key={tour.id} value={tour.id}>{tour.name}</option>)}
+            </select>
+          </label>
+        )}
+        {scope === 'WARD' && (
+          <label className="text-xs font-semibold text-slate-600">
+            Phường
+            <select
+              value={builder.wardId}
+              onChange={(event) => setBuilder((current) => ({ ...current, wardId: event.target.value }))}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            >
+              <option value="">Chọn phường…</option>
+              {wards.map((ward) => <option key={ward.id} value={ward.id}>{ward.name}</option>)}
+            </select>
+          </label>
+        )}
+        <div className="flex items-end">
+          <button
+            type="submit"
+            disabled={creating || !languages.length}
+            className="w-full rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-50"
+          >
+            {creating ? 'Đang tạo gói…' : 'Tạo gói offline'}
+          </button>
+        </div>
+      </form>
+      {builderNotice && <p role="status" className="text-sm text-emerald-700">{builderNotice}</p>}
       {packageError && <p role="alert" className="text-sm text-red-700">{packageError}</p>}
-      {!packages.length && <p className="text-sm">Chưa có gói offline.</p>}
-      <div className="overflow-auto">
+    </section>
+
+    <section className="space-y-4 rounded-2xl border bg-white p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold">Gói offline</h2>
+          <p className="text-sm text-slate-500">Tự cập nhật mỗi 5 giây. Giữ bản mới nhất cho mỗi ngôn ngữ và phạm vi.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handlePrunePackages()}
+          className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+        >
+          Dọn gói cũ
+        </button>
+      </div>
+      {!displayPackages.length && <p className="text-sm">Chưa có gói offline.</p>}
+      <div className="max-h-[520px] overflow-auto">
         <table className="w-full text-left text-sm">
-          <thead><tr className="border-b"><th className="p-2">Ngôn ngữ / gói</th><th>Version</th><th>Trạng thái</th><th>SHA-256</th><th>Thao tác</th></tr></thead>
-          <tbody>{packages.slice(0, 35).map((pkg) => <tr key={pkg.id} className="border-b">
-            <td className="p-2"><strong>{pkg.languageCode}</strong><p className="text-xs text-slate-500">{pkg.code} · {pkg.poiCount} POI</p></td>
+          <thead><tr className="border-b"><th className="p-2">Ngôn ngữ / gói</th><th>Phạm vi</th><th>Version</th><th>Trạng thái</th><th>SHA-256</th><th>Thao tác</th></tr></thead>
+          <tbody>{displayPackages.map((pkg) => <tr key={pkg.id} className="border-b">
+            <td className="p-2">
+              <strong>{pkg.languageCode}</strong>
+              <p className="text-xs text-slate-500">{pkg.name}</p>
+              <p className="text-[10px] text-slate-400">{pkg.code} · {pkg.poiCount} POI</p>
+            </td>
+            <td className="text-xs text-slate-600">
+              {pkg.tourId ? `Tour #${pkg.tourId}` : pkg.wardId ? `Phường #${pkg.wardId}` : 'Toàn bộ'}
+            </td>
             <td>{pkg.dataVersion}</td>
             <td>{pkg.status === 'READY' ? 'Sẵn sàng' : pkg.status === 'BUILDING' ? 'Đang tạo' : 'Thất bại'}
               {pkg.errorMessage && <p className="max-w-xs text-xs text-red-700">{pkg.errorMessage}</p>}
             </td>
             <td><code title={pkg.checksumSha256 ?? ''}>{pkg.checksumSha256?.slice(0, 12) ?? '—'}</code></td>
-            <td className="py-2">
-              {pkg.downloadUrl && <a href={apiUrl(pkg.downloadUrl)} className="text-emerald-700 underline">Tải ZIP ({(pkg.sizeBytes / 1048576).toFixed(1)} MB)</a>}
+            <td className="space-x-2 py-2 whitespace-nowrap">
+              {pkg.downloadUrl && <a href={apiUrl(pkg.downloadUrl)} className="text-emerald-700 underline">Tải ZIP ({pkg.sizeBytes < 1048576 ? `${Math.max(1, Math.round(pkg.sizeBytes / 1024))} KB` : `${(pkg.sizeBytes / 1048576).toFixed(1)} MB`})</a>}
               {pkg.status === 'FAILED' && <button type="button" disabled={retrying !== null} className="rounded border px-2 py-1"
                 onClick={async () => {
                   setRetrying(pkg.id);
@@ -159,6 +349,14 @@ export default function CmsPublishPage() {
                   catch (failure) { setPackageError(failure instanceof Error ? failure.message : 'Không thử lại được.'); }
                   finally { setRetrying(null); }
                 }}>{retrying === pkg.id ? 'Đang gửi…' : 'Thử tạo lại'}</button>}
+              <button
+                type="button"
+                disabled={deletingPackage !== null}
+                onClick={() => void handleDeletePackage(pkg)}
+                className="rounded border border-rose-200 px-2 py-1 text-rose-600 transition-colors hover:bg-rose-50"
+              >
+                {deletingPackage === pkg.id ? 'Đang xóa…' : 'Xóa'}
+              </button>
             </td>
           </tr>)}</tbody>
         </table>

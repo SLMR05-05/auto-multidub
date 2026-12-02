@@ -93,7 +93,7 @@ public class AdminQrController {
                 .contentType(MediaType.IMAGE_PNG)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=\"qr-print-" + qr.getCode() + ".png\"")
-                .body(qrImages.printPng(qr, title, subtitle));
+                .body(qrImages.printPng(qrCodes.url(qr.getCode()), qr.getCode(), title, subtitle));
     }
 
     @GetMapping("/stats")

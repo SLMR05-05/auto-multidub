@@ -21,6 +21,8 @@ dist/
 playwright-report/
 test-results/
 *.tsbuildinfo
+.taste-skill/
+**/.taste-skill/
 
 # ------------------------------------------
 # 2. Java & Maven Backend

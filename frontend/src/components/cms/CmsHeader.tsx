@@ -2,50 +2,47 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { clearCmsSession } from '@/services/cms';
-import { Bell, ExternalLink, Send, ShieldCheck } from 'lucide-react';
+import { logoutCms } from '@/services/cms';
+import { ExternalLink, Send, ShieldCheck } from 'lucide-react';
 
 export default function CmsHeader() {
   const router = useRouter();
   return (
-    <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between shrink-0">
-      <div className="flex items-center gap-3">
-        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5">
+    <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 lg:px-6">
+      <div className="hidden min-w-0 items-center gap-3 xl:flex">
+        <span className="flex items-center gap-1.5 truncate rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
           <ShieldCheck className="w-3.5 h-3.5" />
-          Hệ thống Thuyết minh & AI Voice Assistant v2.0
+          Hệ thống Thuyết minh &amp; AI Voice Assistant v2.0
         </span>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="ml-auto flex items-center gap-2">
         {/* Quick link to Visitor Web App */}
         <Link
           href="/"
           target="_blank"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors"
+          rel="noopener noreferrer"
+          aria-label="Mở giao diện Du khách"
+          className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
         >
-          <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
-          Mở giao diện Du khách
+          <ExternalLink className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+          <span className="hidden xl:inline">Mở giao diện Du khách</span>
         </Link>
 
         {/* Quick Publish Gate CTA */}
         <Link
           href="/cms/publish"
-          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm active:scale-95 transition-all"
+          className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 active:scale-95"
         >
-          <Send className="w-3.5 h-3.5" />
-          Xuất bản dữ liệu
+          <Send className="w-3.5 h-3.5" aria-hidden="true" />
+          <span className="hidden lg:inline">Xuất bản dữ liệu</span>
         </Link>
 
-        <button type="button" className="rounded-lg border px-3 py-1.5 text-xs font-semibold"
-          onClick={() => { clearCmsSession(); router.replace('/cms/login'); }}>
+        <button type="button" className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+          onClick={async () => { await logoutCms(); router.replace('/cms/login'); }}>
           Đăng xuất
         </button>
 
-        {/* Notification bell */}
-        <button className="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 transition-colors relative">
-          <Bell className="w-4 h-4" />
-          <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-500"></span>
-        </button>
       </div>
     </header>
   );

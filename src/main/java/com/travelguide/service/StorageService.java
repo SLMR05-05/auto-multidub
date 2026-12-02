@@ -72,6 +72,21 @@ public class StorageService {
         }
     }
 
+    public Path snapshotCopy(Path source, Path snapshotDirectory, String fileName) {
+        try {
+            Files.createDirectories(snapshotDirectory);
+            Path target = snapshotDirectory.resolve(fileName).normalize();
+            if (!target.startsWith(snapshotDirectory)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid snapshot path");
+            }
+            Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+            return target;
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Cannot snapshot media: " + ex.getMessage());
+        }
+    }
+
     public Path resolve(String filePath) {
         return Path.of(filePath).toAbsolutePath().normalize();
     }

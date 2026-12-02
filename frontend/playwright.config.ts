@@ -19,7 +19,7 @@ export default defineConfig({
       cwd: '..',
       url: 'http://localhost:18080/api/v1/languages',
       timeout: 180_000,
-      reuseExistingServer: false,
+      reuseExistingServer: !process.env.CI,
       // The developer .env imports must not point E2E at the real MySQL database.
       env: {
         DB_URL: 'jdbc:h2:mem:poi_browser;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE',
@@ -45,7 +45,7 @@ export default defineConfig({
       url: 'http://localhost:13000/cms/login',
       env: { NEXT_PUBLIC_API_ORIGIN: 'http://localhost:18080', NEXT_DIST_DIR: '.next-e2e' },
       timeout: 180_000,
-      reuseExistingServer: false,
+      reuseExistingServer: !process.env.CI,
     },
   ],
 });

@@ -170,7 +170,7 @@ export default function PoiEditor({ data }: { data: Awaited<ReturnType<typeof ge
         <div>
           <h1 className="text-xl font-bold">{saved ? 'Soạn thảo POI' : 'Tạo điểm POI mới'}</h1>
           <p className="text-sm text-slate-500">
-            {saved ? `${poiStatusLabels[saved.poi.status]} · #${saved.poi.id} · Version ${saved.poi.version}` : 'Bản nháp mới'}
+            {saved ? `${poiStatusLabels[saved.poi.status]} · #${saved.poi.id} · Version ${saved.poi.version}${saved.poi.pendingChanges ? ' · Có thay đổi chờ xuất bản' : ''}` : 'Bản nháp mới'}
             {dirty && ' · Có thay đổi chưa lưu'}
           </p>
         </div>
@@ -362,9 +362,14 @@ export default function PoiEditor({ data }: { data: Awaited<ReturnType<typeof ge
           <li>{(vi.name.trim() || form.name.trim()) && vi.description.trim() ? '✓' : '○'} Tiêu đề và mô tả tiếng Việt</li>
           <li>{hasNarration ? '✓' : '○'} Audio hoặc kịch bản TTS tiếng Việt</li>
         </ul>
+        {saved?.poi.status === 'PUBLISHED' && (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            POI đang xuất bản: thay đổi được lưu thành bản chờ. App du khách vẫn thấy bản cũ cho đến khi bấm “Lưu và xuất bản”.
+          </p>
+        )}
         <div className="flex flex-wrap gap-3">
           <button type="submit" value="draft" disabled={disabled} className={buttonClass}>
-            {saved?.poi.status === 'PUBLISHED' ? 'Lưu thay đổi' : 'Lưu nháp'}
+            {saved?.poi.status === 'PUBLISHED' ? 'Lưu thay đổi (chờ xuất bản)' : 'Lưu nháp'}
           </button>
           <button type="submit" value="ready" disabled={disabled || saved?.poi.status === 'PUBLISHED'} className={buttonClass}>Lưu và đánh dấu Ready</button>
           <button type="submit" value="publish" disabled={disabled} className={`${buttonClass} bg-emerald-700 text-white`}>Lưu và xuất bản</button>

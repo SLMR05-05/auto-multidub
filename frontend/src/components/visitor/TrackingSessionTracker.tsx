@@ -2,17 +2,20 @@
 
 import { useEffect } from 'react';
 import { apiUrl } from '@/services/api';
+import { getAccessToken } from '@/services/auth';
 import { getDeviceId } from '@/stores/playerStore';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useAuthStore } from '@/stores/authStore';
 
 interface Point { latitude: number; longitude: number; accuracy: number; recordedAt: string }
 
 export default function TrackingSessionTracker() {
   const consent = useSettingsStore((state) => state.analyticsConsent);
   const gpsMode = useSettingsStore((state) => state.gpsMode);
+  const token = useAuthStore((state) => state.user?.token);
 
   useEffect(() => {
-    if (!consent || typeof navigator === 'undefined' || !navigator.geolocation) return;
+    if (!consent || !token || typeof navigator === 'undefined' || !navigator.geolocation) return;
 
     const sessionId = typeof crypto !== 'undefined' && crypto.randomUUID
       ? crypto.randomUUID() : 'track-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
@@ -22,10 +25,15 @@ export default function TrackingSessionTracker() {
     let stopped = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
+    const authHeader = (): Record<string, string> => {
+      const token = getAccessToken();
+      return token ? { Authorization: `Bearer ${token}` } : {};
+    };
+
     const post = async (path: string, body: unknown, keepalive = false) => {
       const res = await fetch(apiUrl(path), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeader() },
         body: JSON.stringify(body),
         keepalive,
       });
@@ -62,8 +70,7 @@ export default function TrackingSessionTracker() {
       if (!started) return;
       started = false;
       try {
-        navigator.sendBeacon(apiUrl(`/api/v1/app/tracking/sessions/${sessionId}/end`),
-          new Blob([JSON.stringify({ endedAt: new Date().toISOString().slice(0, 19) })], { type: 'application/json' }));
+        void post(`/api/v1/app/tracking/sessions/${sessionId}/end`, { endedAt: new Date().toISOString().slice(0, 19) }, true).catch(() => undefined);
       } catch {
         void post(`/api/v1/app/tracking/sessions/${sessionId}/end`, {}, true).catch(() => undefined);
       }
@@ -102,7 +109,7 @@ export default function TrackingSessionTracker() {
       void flush();
       end();
     };
-  }, [consent, gpsMode]);
+  }, [consent, gpsMode, token]);
 
   return null;
 }

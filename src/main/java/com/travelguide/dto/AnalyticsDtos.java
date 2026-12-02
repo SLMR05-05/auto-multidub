@@ -12,6 +12,7 @@ public class AnalyticsDtos {
             long sessions,
             long totalListens,
             long validListens,
+            double completionRate,
             long qrScans,
             long totalDevices,
             Map<String, Long> triggerDistribution,

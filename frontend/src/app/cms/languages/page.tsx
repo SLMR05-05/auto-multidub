@@ -120,7 +120,7 @@ export default function CmsLanguagesPage() {
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {loading && <p role="status">Đang tải ngôn ngữ…</p>}
 
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-200">
             <tr>
@@ -143,6 +143,7 @@ export default function CmsLanguagesPage() {
                 <td className="py-3.5 px-4 font-mono text-slate-500">{lang.localeTts}</td>
                 <td className="py-3.5 px-4">
                   <button onClick={() => void handleToggle(lang)} disabled={lang.isDefault}
+                    role="switch" aria-checked={lang.isActive} aria-label={`Bật ngôn ngữ ${lang.nativeName}`}
                     className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${lang.isActive ? 'bg-emerald-600 justify-end' : 'bg-slate-300 justify-start'} ${lang.isDefault ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
                     <div className="w-4 h-4 rounded-full bg-white shadow-md"></div>
                   </button>

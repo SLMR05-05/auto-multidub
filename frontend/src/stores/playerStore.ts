@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import type { Poi, AudioMode } from '@/types';
 import * as offlineDb from '@/lib/offlineDb';
 import { apiUrl } from '@/services/api';
+import { splitSpeech } from '@/utils/ttsChunk';
 
 let ephemeralDeviceId = '';
 
@@ -128,6 +129,35 @@ async function reportPlayback(log: {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Media Session: lock-screen / headset controls + metadata (FR-NAR-09)
+// ---------------------------------------------------------------------------
+
+function mediaSession(): MediaSession | null {
+  return typeof navigator !== 'undefined' && 'mediaSession' in navigator ? navigator.mediaSession : null;
+}
+
+function setMediaPlaybackState(state: MediaSessionPlaybackState) {
+  const session = mediaSession();
+  if (session) session.playbackState = state;
+}
+
+function setMediaMetadata(poi: Poi) {
+  const session = mediaSession();
+  if (!session || typeof MediaMetadata === 'undefined') return;
+  try {
+    const image = poi.images?.[0]?.imageUrl;
+    session.metadata = new MediaMetadata({
+      title: poi.name,
+      artist: poi.translations?.[0]?.title || 'Thuyết minh tự động',
+      album: 'Quận 4 Audio Guide',
+      artwork: image
+        ? [{ src: new URL(image, window.location.origin).href, sizes: '512x512', type: 'image/jpeg' }]
+        : [],
+    });
+  } catch { /* invalid artwork URL or unsupported metadata */ }
+}
+
 interface PlayerState {
   currentPoi: Poi | null;
   isPlaying: boolean;
@@ -137,7 +167,6 @@ interface PlayerState {
   duration: number;
   playbackRate: number;
   error: string | null;
-  autoPlayEnabled: boolean;
   cooldowns: Record<number, number>;
 
   playPoi: (poi: Poi, manual?: boolean, trigger?: 'MANUAL' | 'GPS' | 'QR', qrCode?: string) => void;
@@ -146,13 +175,14 @@ interface PlayerState {
   stop: () => void;
   seek: (seconds: number) => void;
   setPlaybackRate: (rate: number) => void;
-  toggleAutoPlay: () => void;
-  isCooldown: (poiId: number) => boolean;
+  isCooldown: (poi: Poi) => boolean;
 }
 
 export const usePlayerStore = create<PlayerState>((set, get) => {
   let audio: HTMLAudioElement | null = null;
   let speech: SpeechSynthesisUtterance | null = null;
+  let speechPoi: Poi | null = null;
+  let speechPaused = false;
   let generation = 0;
   const audioQueue: { poi: Poi; priority: number; enqueuedAt: number }[] = [];
 
@@ -187,6 +217,20 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     });
   }
 
+  function updateMediaPosition() {
+    const session = mediaSession();
+    if (!session || typeof session.setPositionState !== 'function' || !audio) return;
+    const { duration, currentTime, playbackRate } = audio;
+    if (!Number.isFinite(duration) || duration <= 0) return;
+    try {
+      session.setPositionState({
+        duration,
+        playbackRate,
+        position: Math.min(Math.max(0, currentTime), duration),
+      });
+    } catch { /* ignore unsupported */ }
+  }
+
   if (typeof window !== 'undefined') {
     window.addEventListener('beforeunload', () => flushPlayback(false));
     window.addEventListener('pagehide', () => flushPlayback(false));
@@ -196,6 +240,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     flushPlayback(false);
     activeSession = null;
     generation += 1;
+    speechPoi = null;
+    speechPaused = false;
     if (audio) {
       const previous = audio;
       audio = null;
@@ -224,24 +270,55 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       set({ isPlaying: false, error: 'Điểm này chưa có nội dung âm thanh khả dụng.' });
       return;
     }
-    const voice = new SpeechSynthesisUtterance(text);
-    voice.lang = translation?.languageCode ?? 'vi';
-    voice.rate = get().playbackRate;
-    speech = voice;
+    const chunks = splitSpeech(text);
+    const totalChars = chunks.reduce((sum, chunk) => sum + chunk.length, 0) || 1;
+    let spokenChars = 0;
+    let index = 0;
+
+    speechPoi = poi;
+    speechPaused = false;
     set({ audioMode: 'TTS', currentTime: 0, duration: 0, progress: 0 });
-    voice.onstart = () => { if (speech === voice) markStarted(poi); };
-    voice.onend = () => {
-      if (speech !== voice) return;
-      flushPlayback(true);
-      speech = null;
-      set({ isPlaying: false, progress: 100 });
+
+    const speakNext = () => {
+      if (speechPoi !== poi) return;
+      if (index >= chunks.length) {
+        speech = null;
+        speechPoi = null;
+        flushPlayback(true);
+        setMediaPlaybackState('paused');
+        set({ isPlaying: false, progress: 100 });
+        return;
+      }
+      const chunk = chunks[index++];
+      const voice = new SpeechSynthesisUtterance(chunk);
+      voice.lang = translation?.languageCode ?? 'vi';
+      voice.rate = get().playbackRate;
+      speech = voice;
+      voice.onstart = () => {
+        if (speech !== voice) return;
+        markStarted(poi);
+        setMediaPlaybackState('playing');
+      };
+      voice.onend = () => {
+        if (speech !== voice) return;
+        spokenChars += chunk.length;
+        set({ progress: Math.min(99, Math.round(100 * spokenChars / totalChars)) });
+        speakNext();
+      };
+      voice.onerror = (event) => {
+        if (speech !== voice) return;
+        const reason = (event as SpeechSynthesisErrorEvent).error;
+        if (reason === 'interrupted' || reason === 'canceled') return;
+        speech = null;
+        speechPoi = null;
+        set({ isPlaying: false, error: 'Trình duyệt không thể đọc bài thuyết minh.' });
+      };
+      window.speechSynthesis.speak(voice);
+      // Keep pause state across chunk boundaries.
+      if (speechPaused) window.speechSynthesis.pause();
     };
-    voice.onerror = () => {
-      if (speech !== voice) return;
-      speech = null;
-      set({ isPlaying: false, error: 'Trình duyệt không thể đọc bài thuyết minh.' });
-    };
-    window.speechSynthesis.speak(voice);
+
+    speakNext();
   }
 
   return {
@@ -253,19 +330,22 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     duration: 0,
     playbackRate: 1,
     error: null,
-    autoPlayEnabled: true,
     cooldowns: (typeof window !== 'undefined' ? (() => { try { return JSON.parse(localStorage.getItem('seminar.cooldowns') || '{}'); } catch { return {}; } })() : {}),
 
-    isCooldown: (poiId) => {
-      const lastPlayed = get().cooldowns[poiId];
-      return lastPlayed != null && Date.now() - lastPlayed < 30 * 60 * 1000;
+    isCooldown: (poi) => {
+      const lastPlayed = get().cooldowns[poi.id];
+      const minutes = poi.cooldownMinutes ?? 30;
+      return lastPlayed != null && Date.now() - lastPlayed < minutes * 60 * 1000;
     },
 
     playPoi: async (poi, manual = false, trigger, qrCode) => {
       const triggerType: 'MANUAL' | 'GPS' | 'QR' = trigger ?? (manual ? 'MANUAL' : 'GPS');
+      // GPS auto-play respects cooldown before any queue work.
+      if (triggerType === 'GPS' && get().isCooldown(poi)) return;
       // GPS auto-play respects queue: if audio is playing, enqueue instead of interrupting.
       if (triggerType === 'GPS' && get().isPlaying) {
-        if (audioQueue.length < 3) {
+        const queued = audioQueue.some((q) => q.poi.id === poi.id);
+        if (!queued && audioQueue.length < 3) {
           audioQueue.push({ poi, priority: poi.priority ?? 3, enqueuedAt: Date.now() });
           audioQueue.sort((a, b) => b.priority - a.priority || a.enqueuedAt - b.enqueuedAt);
         }
@@ -273,10 +353,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       }
       // Manual/QR clears the queue and plays immediately.
       if (triggerType !== 'GPS') audioQueue.length = 0;
-      if (!manual && triggerType === 'GPS' && get().isCooldown(poi.id)) return;
 
       // Offline media resolution: prefer cached blob when offline
       const source0 = poi.audios?.[0];
+      let resolvedAudioUrl = source0?.audioUrl;
       if (source0?.audioUrl && typeof caches !== 'undefined') {
         try {
           const basename = source0.audioUrl.split('/').pop();
@@ -290,17 +370,20 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
                 const resp = await cache.match(match);
                 if (resp) {
                   const blob = await resp.blob();
-                  source0.audioUrl = URL.createObjectURL(blob);
-                  break;
+                  // A zero-byte cached entry cannot be played and makes Chromium fail with a range error.
+                  if (blob.size > 0) {
+                    resolvedAudioUrl = URL.createObjectURL(blob);
+                    break;
+                  }
                 }
               }
             }
             // IndexedDB fallback
-            if (source0.audioUrl && source0.audioUrl.startsWith('http')) {
+            if (resolvedAudioUrl === source0.audioUrl) {
               const keys = await offlineDb.getAllPackages().catch(() => []);
               for (const pkg of keys) {
                 const blob = await offlineDb.getFile(pkg.id, basename).catch(() => null);
-                if (blob) { source0.audioUrl = URL.createObjectURL(blob); break; }
+                if (blob && blob.size > 0) { resolvedAudioUrl = URL.createObjectURL(blob); break; }
               }
             }
           }
@@ -324,11 +407,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         currentPoi: poi, isPlaying: false, error: null, currentTime: 0, progress: 0,
         duration: source?.durationSeconds ?? 0, audioMode: mode,
       });
+      setMediaMetadata(poi);
       if (!source) {
         startSpeech(poi);
         return;
       }
-      const player = new Audio(source.audioUrl);
+      const player = new Audio(resolvedAudioUrl ?? source.audioUrl);
       audio = player;
       const current = generation;
       player.playbackRate = get().playbackRate;
@@ -336,13 +420,27 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         if (audio !== player || !Number.isFinite(player.duration) || player.duration <= 0) return;
         set({ currentTime: player.currentTime, duration: player.duration,
           progress: Math.min(100, 100 * player.currentTime / player.duration) });
+        updateMediaPosition();
       }
       player.addEventListener('loadedmetadata', updateProgress);
       player.addEventListener('timeupdate', updateProgress);
-      player.addEventListener('playing', () => { if (audio === player) markStarted(poi); });
+      player.addEventListener('seeked', updateMediaPosition);
+      player.addEventListener('playing', () => {
+        if (audio !== player) return;
+        markStarted(poi);
+        setMediaPlaybackState('playing');
+        updateMediaPosition();
+      });
+      // OS interruption (call, headset unplug, audio-focus loss) pauses the element.
+      player.addEventListener('pause', () => {
+        if (audio !== player || player.ended) return;
+        set({ isPlaying: false });
+        setMediaPlaybackState('paused');
+      });
       player.addEventListener('ended', () => {
         if (audio === player) {
           flushPlayback(true);
+          setMediaPlaybackState('paused');
           set({ isPlaying: false });
           // process queued GPS items (TTL 60s)
           const now = Date.now();
@@ -373,10 +471,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
 
     pause: () => {
       audio?.pause();
-      if (speech) window.speechSynthesis.pause();
+      if (speech) {
+        speechPaused = true;
+        window.speechSynthesis.pause();
+      }
+      setMediaPlaybackState('paused');
       set({ isPlaying: false });
     },
     resume: () => {
+      speechPaused = false;
       const player = audio;
       if (player) {
         void player.play().catch(() => {
@@ -384,6 +487,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         });
       } else if (speech) {
         window.speechSynthesis.resume();
+        setMediaPlaybackState('playing');
         set({ isPlaying: true });
       } else {
         const poi = get().currentPoi;
@@ -392,17 +496,35 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     },
     stop: () => {
       release();
+      setMediaPlaybackState('none');
       set({ isPlaying: false, currentPoi: null, currentTime: 0, duration: 0, progress: 0, error: null });
     },
     seek: (seconds) => {
       if (audio && Number.isFinite(seconds) && Number.isFinite(audio.duration)) {
         audio.currentTime = Math.max(0, Math.min(seconds, audio.duration));
+        updateMediaPosition();
       }
     },
     setPlaybackRate: (rate) => {
       if (audio) audio.playbackRate = rate;
       set({ playbackRate: rate });
     },
-    toggleAutoPlay: () => set((state) => ({ autoPlayEnabled: !state.autoPlayEnabled })),
   };
+
+  // Lock-screen / headset controls (FR-NAR-09). Register once per store instance.
+  const session = mediaSession();
+  if (session) {
+    const media: MediaSession = session!;
+    const register = (action: MediaSessionAction, handler: MediaSessionActionHandler) => {
+      try { media.setActionHandler(action, handler); } catch { /* unsupported action */ }
+    };
+    register('play', () => get().resume());
+    register('pause', () => get().pause());
+    register('stop', () => get().stop());
+    register('seekbackward', (details) => get().seek(get().currentTime - (details.seekOffset ?? 10)));
+    register('seekforward', (details) => get().seek(get().currentTime + (details.seekOffset ?? 10)));
+    register('seekto', (details) => {
+      if (details.seekTime != null) get().seek(details.seekTime);
+    });
+  }
 });

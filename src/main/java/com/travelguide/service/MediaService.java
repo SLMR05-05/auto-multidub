@@ -63,6 +63,7 @@ public class MediaService {
     @Transactional
     public PoiDtos.AudioResponse uploadAudio(Long poiId, String languageCode, MultipartFile file) {
         Poi poi = poiService.find(poiId);
+        poiService.ensurePublishedSnapshot(poi);
         String language = poiService.normalizeLanguage(languageCode);
         validateFile(file, MAX_AUDIO_BYTES, AUDIO_EXTENSIONS, "audio");
         String extension = StorageService.extensionOf(file.getOriginalFilename(), "mp3");
@@ -93,7 +94,7 @@ public class MediaService {
         audio.setChecksumSha256(checksum);
         audio = audios.save(audio);
         if (previousPath != null && !previousPath.equals(stored.toString())) {
-            storage.deleteQuietly(previousPath);
+            if (poi.getStatus() != PoiStatus.PUBLISHED) storage.deleteQuietly(previousPath);
         }
 
         touchPublished(poi);
@@ -105,6 +106,7 @@ public class MediaService {
     @Transactional
     public PoiDtos.ImageResponse uploadImage(Long poiId, MultipartFile file) {
         Poi poi = poiService.find(poiId);
+        poiService.ensurePublishedSnapshot(poi);
         validateFile(file, MAX_IMAGE_BYTES, IMAGE_EXTENSIONS, "image");
         String extension = StorageService.extensionOf(file.getOriginalFilename(), "jpg");
         String normalizedExtension = "jpeg".equals(extension) ? "jpg" : extension;
@@ -133,6 +135,7 @@ public class MediaService {
     @Transactional
     public List<PoiDtos.ImageResponse> reorderImages(Long poiId, List<Long> imageIds) {
         Poi poi = poiService.find(poiId);
+        poiService.ensurePublishedSnapshot(poi);
         List<PoiImage> current = images.findByPoiIdOrderBySortOrderAsc(poiId);
         Map<Long, PoiImage> byId = current.stream()
                 .collect(java.util.stream.Collectors.toMap(PoiImage::getId, image -> image));
@@ -156,6 +159,7 @@ public class MediaService {
     @Transactional
     public PoiDtos.ImageResponse setCover(Long poiId, Long imageId) {
         Poi poi = poiService.find(poiId);
+        poiService.ensurePublishedSnapshot(poi);
         List<PoiImage> current = images.findByPoiIdOrderBySortOrderAsc(poiId);
         PoiImage target = current.stream().filter(image -> image.getId().equals(imageId))
                 .findFirst()
@@ -172,12 +176,12 @@ public class MediaService {
     @Transactional
     public void deleteImage(Long poiId, Long imageId) {
         Poi poi = poiService.find(poiId);
+        poiService.ensurePublishedSnapshot(poi);
         PoiImage image = images.findById(imageId)
                 .filter(item -> item.getPoi().getId().equals(poiId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Image not found"));
         boolean wasCover = image.isCoverImage();
         images.delete(image);
-        storage.deleteQuietly(image.getFilePath());
         if (wasCover) {
             List<PoiImage> rest = images.findByPoiIdOrderBySortOrderAsc(poiId);
             if (!rest.isEmpty()) {
@@ -185,6 +189,7 @@ public class MediaService {
                 images.save(rest.get(0));
             }
         }
+        if (poi.getStatus() != PoiStatus.PUBLISHED) storage.deleteQuietly(image.getFilePath());
         touchPublished(poi);
         audit.record("DELETE_IMAGE", "POI", poiId, Map.of("imageId", imageId), null);
     }
@@ -192,11 +197,12 @@ public class MediaService {
     @Transactional
     public void deleteAudio(Long poiId, String languageCode) {
         Poi poi = poiService.find(poiId);
+        poiService.ensurePublishedSnapshot(poi);
         String language = poiService.normalizeLanguage(languageCode);
         PoiAudio audio = audios.findByPoiIdAndLanguageCode(poiId, language)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Audio not found"));
         audios.delete(audio);
-        storage.deleteQuietly(audio.getFilePath());
+        if (poi.getStatus() != PoiStatus.PUBLISHED) storage.deleteQuietly(audio.getFilePath());
         touchPublished(poi);
         audit.record("DELETE_AUDIO", "POI", poiId, Map.of("language", language), null);
     }
@@ -219,10 +225,8 @@ public class MediaService {
             pois.save(poi);
         }
         if (poi.getStatus() == PoiStatus.PUBLISHED) {
-            long version = versions.next();
-            poi.setVersion(version);
+            poi.setPendingChanges(true);
             pois.save(poi);
-            events.publishEvent(new CatalogPublished(version));
         }
     }
 

@@ -53,8 +53,29 @@ public class AdminAnalyticsController {
 
     @GetMapping("/transitions")
     public TransitionResponse transitions(@RequestParam(required = false) LocalDate from,
-                                          @RequestParam(required = false) LocalDate to) {
-        return analytics.transitions(from, to);
+                                          @RequestParam(required = false) LocalDate to,
+                                          @RequestParam(required = false) Integer hourFrom,
+                                          @RequestParam(required = false) Integer hourTo,
+                                          @RequestParam(required = false) Integer dayOfWeek,
+                                          @RequestParam(required = false) Long tourId) {
+        return analytics.transitions(from, to, hourFrom, hourTo, dayOfWeek, tourId);
+    }
+
+    @GetMapping("/heatmap/export.csv")
+    public ResponseEntity<byte[]> exportHeatmap(@RequestParam(required = false) LocalDate from,
+                                                @RequestParam(required = false) LocalDate to,
+                                                @RequestParam(required = false) Double cellSize,
+                                                @RequestParam(required = false) Integer minDevices,
+                                                @RequestParam(required = false) Integer hourFrom,
+                                                @RequestParam(required = false) Integer hourTo,
+                                                @RequestParam(required = false) Integer dayOfWeek,
+                                                @RequestParam(required = false) Long tourId) {
+        byte[] csv = analytics.exportHeatmapCsv(from, to, cellSize, minDevices,
+                hourFrom, hourTo, dayOfWeek, tourId).getBytes(StandardCharsets.UTF_8);
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"heatmap.csv\"")
+                .body(csv);
     }
 
     @GetMapping("/export.csv")

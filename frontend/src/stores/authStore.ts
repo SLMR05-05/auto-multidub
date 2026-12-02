@@ -14,23 +14,32 @@ interface AuthState {
   deleteAccount: () => Promise<void>;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+let hydratePromise: Promise<void> | null = null;
+
+export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   status: 'idle',
 
   hydrate: async () => {
-    set({ status: 'loading' });
-    try {
-      await auth.refresh();
-      const profile = await auth.getProfile();
-      set({
-        user: { token: auth.getAccessToken() ?? '', tokenType: 'Bearer', userId: profile.id, email: profile.email, fullName: profile.fullName, role: profile.role },
-        status: 'authenticated',
-      });
-    } catch {
-      auth.setAccessToken(null);
-      set({ user: null, status: 'anonymous' });
-    }
+    if (get().status === 'authenticated') return;
+    if (hydratePromise) return hydratePromise;
+    hydratePromise = (async () => {
+      set({ status: 'loading' });
+      try {
+        await auth.refresh();
+        const profile = await auth.getProfile();
+        set({
+          user: { token: auth.getAccessToken() ?? '', tokenType: 'Bearer', userId: profile.id, email: profile.email, fullName: profile.fullName, role: profile.role },
+          status: 'authenticated',
+        });
+      } catch {
+        auth.setAccessToken(null);
+        set({ user: null, status: 'anonymous' });
+      } finally {
+        hydratePromise = null;
+      }
+    })();
+    return hydratePromise;
   },
 
   login: async (email, password) => {

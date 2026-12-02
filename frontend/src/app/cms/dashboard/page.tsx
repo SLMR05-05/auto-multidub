@@ -2,8 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { getDashboard } from '@/services/cmsAnalytics';
-import { getCmsAssistantStats, type AssistantStats } from '@/services/cmsAssistant';
+import { getDashboard, exportDashboardCsv } from '@/services/cmsAnalytics';
+import { getCmsAssistantStats, getCmsAssistantQuestions, type AssistantStats, type AssistantQuestionStats } from '@/services/cmsAssistant';
+import { listPublicLanguages } from '@/services/cmsLanguages';
+import type { Language } from '@/types';
 import {
   Globe,
   Smartphone,
@@ -16,6 +18,8 @@ import {
   Layers,
   MapPin,
   Flame,
+  Download,
+  MessagesSquare,
 } from 'lucide-react';
 
 export default function CmsDashboard() {
@@ -24,10 +28,23 @@ export default function CmsDashboard() {
   const [assistantStats, setAssistantStats] = useState<AssistantStats | null>(null);
   const [languageCode, setLanguageCode] = useState('');
   const [triggerType, setTriggerType] = useState('');
+  const [languages, setLanguages] = useState<Language[]>([]);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [questions, setQuestions] = useState<AssistantQuestionStats | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    getDashboard(controller.signal, { languageCode: languageCode || undefined, triggerType: triggerType || undefined })
+    listPublicLanguages(controller.signal).then((items) => {
+      if (!controller.signal.aborted) setLanguages(items);
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getDashboard(controller.signal, { from: from || undefined, to: to || undefined, languageCode: languageCode || undefined, triggerType: triggerType || undefined })
       .then((response) => {
         if (!controller.signal.aborted) setData(response);
       })
@@ -37,8 +54,11 @@ export default function CmsDashboard() {
     getCmsAssistantStats(controller.signal)
       .then((s) => { if (!controller.signal.aborted) setAssistantStats(s); })
       .catch(() => { /* ignore */ });
+    getCmsAssistantQuestions(from || undefined, to || undefined, controller.signal)
+      .then((s) => { if (!controller.signal.aborted) setQuestions(s); })
+      .catch(() => { /* ignore */ });
     return () => controller.abort();
-  }, [languageCode, triggerType]);
+  }, [from, to, languageCode, triggerType]);
 
   if (error) {
     return (
@@ -53,7 +73,7 @@ export default function CmsDashboard() {
     return (
       <div className="flex h-64 items-center justify-center text-slate-500" role="status">
         <div className="flex items-center gap-3">
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
           <p>Đang tải dữ liệu tổng quan…</p>
         </div>
       </div>
@@ -64,11 +84,12 @@ export default function CmsDashboard() {
   const formatNumber = new Intl.NumberFormat('vi-VN');
 
   const metrics = [
-    { label: 'Phiên tham quan', value: summary.sessions, icon: Compass, color: 'text-indigo-600 bg-indigo-50' },
+    { label: 'Phiên tham quan', value: summary.sessions, icon: Compass, color: 'text-sky-600 bg-sky-50' },
     { label: 'Tổng lượt nghe', value: summary.totalListens, icon: Headphones, color: 'text-blue-600 bg-blue-50' },
     { label: 'Lượt nghe hợp lệ', value: summary.validListens, icon: CheckCircle2, color: 'text-emerald-600 bg-emerald-50' },
     { label: 'Lượt quét QR', value: summary.qrScans, icon: QrCode, color: 'text-amber-600 bg-amber-50' },
-    { label: 'Tổng thiết bị', value: summary.totalDevices, icon: Smartphone, color: 'text-purple-600 bg-purple-50' },
+    { label: 'Tổng thiết bị', value: summary.totalDevices, icon: Smartphone, color: 'text-slate-600 bg-slate-100' },
+    { label: 'Tỷ lệ nghe hết', value: `${Math.round(summary.completionRate * 100)}%`, icon: CheckCircle2, color: 'text-teal-600 bg-teal-50' },
   ];
 
   // Voice AI stats
@@ -104,6 +125,8 @@ export default function CmsDashboard() {
     count: v,
   })).sort((a, b) => b.count - a.count);
   const totalTriggers = triggerList.reduce((acc, t) => acc + t.count, 0) || 1;
+  const languageList = Object.entries(summary.languageDistribution || {}).sort((a, b) => b[1] - a[1]);
+  const totalLanguage = languageList.reduce((acc, [, value]) => acc + value, 0) || 1;
 
   return (
     <section className="space-y-6">
@@ -115,21 +138,37 @@ export default function CmsDashboard() {
             Khoảng thời gian: <span className="font-medium text-slate-700">{summary.from}</span> – <span className="font-medium text-slate-700">{summary.to}</span>
           </p>
         </div>
+        <button
+          type="button"
+          disabled={exporting}
+          onClick={async () => {
+            setExporting(true);
+            try { await exportDashboardCsv(from, to); } finally { setExporting(false); }
+          }}
+          className="flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+        >
+          <Download className="h-4 w-4" aria-hidden="true" /> {exporting ? 'Đang xuất…' : 'Xuất CSV'}
+        </button>
       </header>
 
       {/* Filters */}
-      <div className="flex flex-wrap gap-2">
-        <select value={languageCode} onChange={(e) => setLanguageCode(e.target.value)} className="rounded border px-2 py-1 text-sm">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="text-xs font-semibold text-slate-600">
+          Từ ngày
+          <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="mt-1 block rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20" />
+        </label>
+        <label className="text-xs font-semibold text-slate-600">
+          Đến ngày
+          <input type="date" value={to} onChange={(event) => setTo(event.target.value)} className="mt-1 block rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20" />
+        </label>
+        <button type="button" onClick={() => { setFrom(''); setTo(''); }} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">30 ngày gần nhất</button>
+        <select aria-label="Lọc theo ngôn ngữ" value={languageCode} onChange={(e) => setLanguageCode(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
           <option value="">Tất cả ngôn ngữ</option>
-          <option value="vi">vi</option>
-          <option value="en">en</option>
-          <option value="zh-CN">zh-CN</option>
-          <option value="th">th</option>
-          <option value="hi">hi</option>
-          <option value="ko">ko</option>
-          <option value="ja">ja</option>
+          {languages.map((language) => (
+            <option key={language.code} value={language.code}>{language.code}</option>
+          ))}
         </select>
-        <select value={triggerType} onChange={(e) => setTriggerType(e.target.value)} className="rounded border px-2 py-1 text-sm">
+        <select aria-label="Lọc theo trigger" value={triggerType} onChange={(e) => setTriggerType(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
           <option value="">Tất cả trigger</option>
           <option value="GPS">GPS</option>
           <option value="QR">QR</option>
@@ -138,16 +177,16 @@ export default function CmsDashboard() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         {metrics.map(({ label, value, icon: Icon, color }) => (
-          <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={label}>
+          <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md" key={label}>
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-medium text-slate-500">{label}</span>
               <div className={`p-1.5 rounded-lg ${color}`}>
-                <Icon className="h-4 w-4" />
+                <Icon className="h-4 w-4" aria-hidden="true" />
               </div>
             </div>
-            <dd className="text-2xl font-bold text-slate-900">{formatNumber.format(value)}</dd>
+            <p className="text-2xl font-bold text-slate-900">{typeof value === 'number' ? formatNumber.format(value) : value}</p>
           </div>
         ))}
       </div>
@@ -163,13 +202,69 @@ export default function CmsDashboard() {
         </div>
       )}
 
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="mb-4 flex items-center gap-2 font-bold text-slate-900">
+            <Globe className="h-5 w-5 text-emerald-600" /> Ngôn ngữ du khách
+          </h2>
+          {!languageList.length ? (
+            <p className="text-sm text-slate-500">Chưa có lượt nghe trong khoảng này.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {languageList.map(([code, count]) => {
+                const percent = Math.round((count / totalLanguage) * 100);
+                return (
+                  <div key={code}>
+                    <div className="flex justify-between text-xs">
+                      <span className="font-semibold text-slate-700">{code}</span>
+                      <span className="text-slate-500">{formatNumber.format(count)} ({percent}%)</span>
+                    </div>
+                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-full rounded-full bg-emerald-500" style={{ width: `${percent}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="mb-4 flex items-center gap-2 font-bold text-slate-900">
+            <MessagesSquare className="h-5 w-5 text-sky-600" /> Câu hỏi Voice AI phổ biến
+          </h2>
+          {!questions?.items.length ? (
+            <p className="text-sm text-slate-500">Chưa có câu hỏi trong khoảng này.</p>
+          ) : (
+            <ol className="space-y-2">
+              {questions.items.slice(0, 8).map((item, index) => (
+                <li key={`${item.text}-${index}`} className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-medium text-slate-800">{item.text}</p>
+                    <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">{item.count}</span>
+                  </div>
+                  <p className="mt-0.5 text-[10px] text-slate-400">
+                    {item.languageCode ?? '—'} · {item.poiName ?? 'Không gắn POI'}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+          {questions && Object.keys(questions.byLanguage).length > 0 && (
+            <p className="mt-3 text-[11px] text-slate-500">
+              Theo ngôn ngữ: {Object.entries(questions.byLanguage).map(([code, count]) => `${code} ${count}`).join(' · ')}
+            </p>
+          )}
+        </div>
+      </div>
+
       {/* Section: Thống kê Thiết bị & Nền tảng truy cập */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Card 1: Web vs App */}
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-bold text-slate-900 flex items-center gap-2">
-              <Laptop className="h-5 w-5 text-indigo-600" />
+              <Laptop className="h-5 w-5 text-sky-600" />
               Nền tảng truy cập
             </h2>
             <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
@@ -180,7 +275,7 @@ export default function CmsDashboard() {
           {/* Ratio bar */}
           <div className="mb-4">
             <div className="flex justify-between text-xs font-medium text-slate-600 mb-1.5">
-              <span className="flex items-center gap-1.5 text-indigo-700 font-semibold">
+              <span className="flex items-center gap-1.5 text-sky-700 font-semibold">
                 <Globe className="h-3.5 w-3.5" /> Web ({webPercent}%)
               </span>
               <span className="flex items-center gap-1.5 text-emerald-700 font-semibold">
@@ -189,7 +284,7 @@ export default function CmsDashboard() {
             </div>
             <div className="h-3 w-full rounded-full bg-slate-100 overflow-hidden flex">
               <div
-                className="bg-indigo-600 transition-all duration-500"
+                className="bg-sky-600 transition-all duration-500"
                 style={{ width: `${webPercent}%` }}
                 title={`Web: ${webCount}`}
               />
@@ -203,12 +298,12 @@ export default function CmsDashboard() {
 
           {/* Breakdown items */}
           <div className="grid grid-cols-2 gap-3 pt-2">
-            <div className="p-3 rounded-lg border border-indigo-100 bg-indigo-50/50">
+            <div className="p-3 rounded-lg border border-sky-100 bg-sky-50/50">
               <div className="flex items-center gap-2 mb-1">
-                <Globe className="h-4 w-4 text-indigo-600" />
+                <Globe className="h-4 w-4 text-sky-600" />
                 <span className="text-xs font-medium text-slate-700">Web Browser</span>
               </div>
-              <p className="text-xl font-bold text-indigo-900">{formatNumber.format(webCount)}</p>
+              <p className="text-xl font-bold text-sky-900">{formatNumber.format(webCount)}</p>
               <p className="text-[11px] text-slate-500">Người dùng qua Web</p>
             </div>
             <div className="p-3 rounded-lg border border-emerald-100 bg-emerald-50/50">
@@ -226,7 +321,7 @@ export default function CmsDashboard() {
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-bold text-slate-900 flex items-center gap-2">
-              <Layers className="h-5 w-5 text-indigo-600" />
+              <Layers className="h-5 w-5 text-sky-600" />
               Hệ điều hành thiết bị
             </h2>
             <span className="text-xs text-slate-500">
@@ -248,7 +343,7 @@ export default function CmsDashboard() {
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                       <div
-                        className="h-full bg-indigo-500 rounded-full"
+                        className="h-full bg-sky-500 rounded-full"
                         style={{ width: `${percent}%` }}
                       />
                     </div>
@@ -263,7 +358,7 @@ export default function CmsDashboard() {
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-bold text-slate-900 flex items-center gap-2">
-              <Radio className="h-5 w-5 text-indigo-600" />
+              <Radio className="h-5 w-5 text-sky-600" />
               Phương thức kích hoạt
             </h2>
             <span className="text-xs text-slate-500">
@@ -301,7 +396,7 @@ export default function CmsDashboard() {
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <MapPin className="h-5 w-5 text-indigo-600" />
+            <MapPin className="h-5 w-5 text-sky-600" />
             Điểm thuyết minh nổi bật
           </h2>
           <span className="text-xs text-slate-500">Xếp hạng theo lượt nghe hợp lệ</span>

@@ -82,7 +82,7 @@ export default function PoiLinks({ poi, initialTours, disabled }: {
     </div>
     {qrCodes.map((qr) => <div key={qr.id} className="flex flex-wrap items-center gap-3 text-sm">
       <code>{qr.code}</code>
-      <a href={qr.url} target="_blank" rel="noreferrer" className="break-all text-emerald-700 underline">{qr.url}</a>
+      <a href={`/q/${qr.code}`} target="_blank" rel="noreferrer" className="break-all text-emerald-700 underline">/q/{qr.code}</a>
       <button type="button" className="rounded border px-2 py-1"
         onClick={() => void run(async () => { await downloadCmsQrImage(qr.id, qr.code); })}>Tải ảnh QR</button>
     </div>)}

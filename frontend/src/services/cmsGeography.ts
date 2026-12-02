@@ -13,7 +13,7 @@ export interface BusStopInput {
 }
 
 function adaptWard(response: WardResponse): Ward {
-  return { id: response.id, name: response.name, district: response.district || '', city: 'Thành phố Hồ Chí Minh' };
+  return { id: response.id, code: response.code, name: response.name, district: response.district || '', city: 'Thành phố Hồ Chí Minh' };
 }
 
 function adaptBusStop(response: BusStopResponse): BusStop {
@@ -27,6 +27,20 @@ function adaptBusStop(response: BusStopResponse): BusStop {
 
 export function listCmsWards(signal?: AbortSignal) {
   return requestCms<WardResponse[]>('/wards', { signal }).then((items) => items.map(adaptWard));
+}
+
+export interface WardInput { code: string; name: string; district: string }
+
+export function createCmsWard(input: WardInput) {
+  return requestCms<WardResponse>('/wards', { method: 'POST', body: JSON.stringify(input) }).then(adaptWard);
+}
+
+export function updateCmsWard(id: number, input: WardInput) {
+  return requestCms<WardResponse>(`/wards/${id}`, { method: 'PUT', body: JSON.stringify(input) }).then(adaptWard);
+}
+
+export function deleteCmsWard(id: number) {
+  return requestCms<{ message: string }>(`/wards/${id}`, { method: 'DELETE' });
 }
 
 export function listCmsBusStops(wardId?: number | 'ALL', signal?: AbortSignal) {

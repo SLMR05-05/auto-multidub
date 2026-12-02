@@ -96,43 +96,44 @@ export default function AssistantPage() {
 
   return (
     <div className="min-h-screen bg-slate-900 text-white pb-28 pt-2 md:pt-6">
+      <h1 className="sr-only">Trợ lý Voice AI</h1>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Top Header with Mode Switcher */}
-        <header className="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 pb-4 mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-1 bg-slate-800/90 p-1 rounded-2xl border border-slate-700">
+        <header className="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 pb-4 mb-4 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1 rounded-2xl border border-slate-700 bg-slate-800/90 p-1">
             <button
               onClick={() => setActiveTab('CHAT')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+              className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-bold transition-all sm:text-xs ${
                 activeTab === 'CHAT'
                   ? 'bg-emerald-600 text-white shadow-md'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Hỏi đáp Voice AI</span>
+              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Hỏi đáp Voice AI</span>
             </button>
 
             <button
               onClick={() => setActiveTab('TRANSLATE')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+              className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-bold transition-all sm:text-xs ${
                 activeTab === 'TRANSLATE'
                   ? 'bg-emerald-600 text-white shadow-md'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Languages className="w-3.5 h-3.5" />
-              <span>Dịch đàm thoại 2 chiều</span>
+              <Languages className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Dịch đàm thoại 2 chiều</span>
             </button>
           </div>
 
           {activeTab === 'CHAT' && (
             <button
               onClick={clearConversation}
-              className="p-2 text-slate-400 hover:text-rose-400 rounded-xl transition-colors flex items-center gap-1.5 text-xs font-medium"
+              aria-label="Xóa cuộc trò chuyện"
+              className="shrink-0 rounded-xl p-2.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-rose-400"
               title="Xóa cuộc trò chuyện"
             >
-              <Trash2 className="w-4 h-4" />
-              <span className="hidden sm:inline">Làm mới hội thoại</span>
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
         </header>
@@ -249,7 +250,7 @@ export default function AssistantPage() {
                     </>
                   ) : (
                     <span className="text-[11px] text-slate-500 font-medium">
-                      Nhấn giữ hoặc chạm Micro để nói chuyện trực tiếp với AI
+                      Chạm Micro để nói chuyện trực tiếp với AI
                     </span>
                   )}
                 </div>
@@ -258,6 +259,7 @@ export default function AssistantPage() {
                 <div className="mb-4">
                   <button
                     onClick={toggleMic}
+                    aria-label={isListening ? 'Dừng ghi âm' : 'Bắt đầu nói với trợ lý'}
                     className={`relative w-16 h-16 rounded-full flex items-center justify-center transition-all ${
                       isListening
                         ? 'bg-rose-600 text-white shadow-xl shadow-rose-600/40 scale-110'
@@ -283,6 +285,7 @@ export default function AssistantPage() {
                   />
                   <button
                     onClick={handleSendText}
+                    aria-label="Gửi câu hỏi"
                     className="p-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl transition-colors shrink-0 shadow-sm"
                   >
                     <Send className="w-4 h-4" />

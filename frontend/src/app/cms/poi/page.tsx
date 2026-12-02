@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { archiveCmsPoi, listCmsPois, listCmsWards, poiStatusLabels, type CmsPoi } from '@/services/cmsPois';
-import { listCmsLanguages } from '@/services/cmsLanguages';
+import { listPublicLanguages } from '@/services/cmsLanguages';
 import type { Language } from '@/types';
 import { ApiError } from '@/services/api';
 import { MapPin, Plus, Search, Edit3, Trash2, AlertTriangle, CheckCircle, ExternalLink } from 'lucide-react';
@@ -29,7 +29,7 @@ export default function CmsPoiListPage() {
     listCmsWards(controller.signal).then(setWards).catch(() => {
       if (!controller.signal.aborted) setError('Không tải được danh sách phường.');
     });
-    listCmsLanguages(controller.signal).then(setLanguages).catch(() => { /* ignore */ });
+    listPublicLanguages(controller.signal).then(setLanguages).catch(() => { /* ignore */ });
     return () => controller.abort();
   }, []);
 
@@ -161,7 +161,7 @@ export default function CmsPoiListPage() {
       {!loading && !error && !pois.length && <p>Không có POI phù hợp.</p>}
 
       {/* POI Data Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-200">
             <tr>

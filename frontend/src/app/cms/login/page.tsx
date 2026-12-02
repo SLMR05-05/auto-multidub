@@ -57,11 +57,15 @@ export default function CmsLoginPage() {
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1.5">Email quản trị viên</label>
+            <label htmlFor="cms-email" className="text-xs font-semibold text-slate-700 block mb-1.5">Email quản trị viên</label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Mail aria-hidden="true" className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                id="cms-email"
+                name="email"
                 type="email"
+                autoComplete="email"
+                spellCheck={false}
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -71,11 +75,14 @@ export default function CmsLoginPage() {
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1.5">Mật khẩu</label>
+            <label htmlFor="cms-password" className="text-xs font-semibold text-slate-700 block mb-1.5">Mật khẩu</label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Lock aria-hidden="true" className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                id="cms-password"
+                name="password"
                 type="password"
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

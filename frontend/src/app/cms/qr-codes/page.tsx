@@ -9,6 +9,7 @@ import {
   deleteCmsQrCode,
   fetchCmsQrImageBlob,
   downloadCmsQrImage,
+  downloadCmsQrPrint,
 } from '@/services/cmsQr';
 import { listCmsPois, type CmsPoi } from '@/services/cmsPois';
 import { listCmsBusStops } from '@/services/cmsGeography';
@@ -52,13 +53,15 @@ export default function CmsQrCodeStudioPage() {
   const [selectedQr, setSelectedQr] = useState<QrCode | null>(null);
   const [qrImageBlobUrl, setQrImageBlobUrl] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [statsFrom, setStatsFrom] = useState('');
+  const [statsTo, setStatsTo] = useState('');
+  const [statsLoading, setStatsLoading] = useState(false);
 
   // Modal Generator State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newPoiId, setNewPoiId] = useState<number>(1);
   const [newBusStopId, setNewBusStopId] = useState<number | undefined>(undefined);
   const [newLabel, setNewLabel] = useState('');
-  const [generatedCode, setGeneratedCode] = useState('');
 
   const [notification, setNotification] = useState<string | null>(null);
 
@@ -67,28 +70,18 @@ export default function CmsQrCodeStudioPage() {
     setTimeout(() => setNotification(null), 3000);
   };
 
-  // Generate random Base62 string (length 8)
-  const generateBase62 = () => {
-    const chars = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    let result = 'q4';
-    for (let i = 0; i < 6; i++) {
-      result += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return result;
-  };
+  const publishedPois = pois.filter((item) => item.status === 'PUBLISHED');
 
   const openGenerator = () => {
-    const code = generateBase62();
-    setGeneratedCode(code);
     setNewLabel('Bảng chỉ dẫn mã QR mới tại Quận 4');
-    setNewPoiId(pois[0]?.id || 1);
-    setNewBusStopId(busStops[0]?.id);
+    setNewPoiId(publishedPois[0]?.id || 0);
+    setNewBusStopId(undefined);
     setIsModalOpen(true);
   };
 
   const handleCreateQr = async () => {
-    if (!generatedCode || generatedCode.length < 8) {
-      setError('Mã QR Base62 phải có độ dài ít nhất 8 ký tự!');
+    if (!newPoiId) {
+      setError('Cần ít nhất một POI đã xuất bản trước khi tạo mã QR.');
       return;
     }
     try {
@@ -126,12 +119,12 @@ export default function CmsQrCodeStudioPage() {
     if (!confirm(`Bạn có chắc chắn muốn xóa mã QR "${code}" khỏi hệ thống?`)) return;
     try {
       await deleteCmsQrCode(id);
-      const updated = qrCodes.filter((item) => item.id !== id);
+      const updated = qrCodes.map((item) => item.id === id ? { ...item, isActive: false } : item);
       setQrCodes(updated);
       if (selectedQr?.id === id) {
-        setSelectedQr(updated[0] || null);
+        setSelectedQr(updated.find((item) => item.id === id) ?? null);
       }
-      showNotice(`Đã xóa mã QR "${code}" thành công.`);
+      showNotice(`Đã khóa mã QR "${code}". Bản in cũ sẽ không còn hiệu lực.`);
     } catch {
       setError('Không xóa được mã QR. Kiểm tra quyền CMS và kết nối.');
     }
@@ -248,6 +241,20 @@ export default function CmsQrCodeStudioPage() {
 
   const totalScans = qrCodes.reduce((sum, item) => sum + item.scanCount, 0);
 
+  async function applyStatsRange() {
+    setStatsLoading(true);
+    try {
+      const stats = await getCmsQrStats(statsFrom || undefined, statsTo || undefined);
+      const scanMap = new Map(stats.map((item) => [item.qrId, item.scans]));
+      setQrCodes((current) => current.map((qr) => ({ ...qr, scanCount: scanMap.get(qr.id) ?? 0 })));
+      showNotice('Đã cập nhật thống kê theo khoảng ngày.');
+    } catch {
+      setError('Không tải được thống kê QR theo khoảng ngày.');
+    } finally {
+      setStatsLoading(false);
+    }
+  }
+
   // Download Handlers
   const handleDownloadPng = async () => {
     if (!selectedQr) return;
@@ -257,6 +264,19 @@ export default function CmsQrCodeStudioPage() {
       showNotice('Đã tải ảnh PNG độ phân giải cao thành công!');
     } catch {
       setError('Không tải được ảnh PNG.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleDownloadPrint = async () => {
+    if (!selectedQr) return;
+    try {
+      setIsExporting(true);
+      await downloadCmsQrPrint(selectedQr.id, selectedQr.code);
+      showNotice('Đã tải mẫu in PNG khổ A4 thành công!');
+    } catch {
+      setError('Không tải được mẫu in QR.');
     } finally {
       setIsExporting(false);
     }
@@ -393,6 +413,20 @@ export default function CmsQrCodeStudioPage() {
               </div>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 text-xs dark:border-slate-800">
+              <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                Từ ngày
+                <input type="date" value={statsFrom} onChange={(e) => setStatsFrom(e.target.value)} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800" />
+              </label>
+              <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                Đến ngày
+                <input type="date" value={statsTo} onChange={(e) => setStatsTo(e.target.value)} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800" />
+              </label>
+              <button type="button" disabled={statsLoading} onClick={() => void applyStatsRange()} className="rounded-lg bg-slate-800 px-3 py-1.5 font-semibold text-white disabled:opacity-50 dark:bg-slate-700">
+                {statsLoading ? 'Đang tính…' : 'Áp dụng thống kê'}
+              </button>
+            </div>
+
             {/* Bottom row: Multi-dimensional Filters */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1 border-t border-slate-100 dark:border-slate-800">
               <div>
@@ -401,7 +435,7 @@ export default function CmsQrCodeStudioPage() {
                   onChange={(e) => setSelectedPoiFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
                   className="w-full text-xs px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 outline-none truncate"
                 >
-                  <option value="ALL">Tất cả POI ({qrCodes.length})</option>
+                  <option value="ALL">Tất cả POI ({pois.length})</option>
                   {pois.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -543,7 +577,7 @@ export default function CmsQrCodeStudioPage() {
                         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
-                            onClick={() => copyToClipboard(`https://q4tour.vn/qr?code=${qr.code}`)}
+                            onClick={() => copyToClipboard(`${window.location.origin}/q/${qr.code}`)}
                             className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
                             title="Sao chép link"
                           >
@@ -647,7 +681,7 @@ export default function CmsQrCodeStudioPage() {
                               <div className="flex items-center justify-end gap-1">
                                 <button
                                   type="button"
-                                  onClick={() => copyToClipboard(`https://q4tour.vn/qr?code=${qr.code}`)}
+                                  onClick={() => copyToClipboard(`${window.location.origin}/q/${qr.code}`)}
                                   className="p-1 text-slate-500 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded"
                                   title="Sao chép link"
                                 >
@@ -786,7 +820,17 @@ export default function CmsQrCodeStudioPage() {
 
                 <button
                   type="button"
-                  onClick={() => copyToClipboard(`https://q4tour.vn/qr?code=${selectedQr.code}`)}
+                  onClick={handleDownloadPrint}
+                  disabled={isExporting}
+                  className="w-full flex items-center justify-center gap-1.5 py-2.5 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold rounded-xl border border-emerald-200 transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Tải mẫu in A4 (PNG)
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => copyToClipboard(`${window.location.origin}/q/${selectedQr.code}`)}
                   className="w-full flex items-center justify-center gap-1.5 py-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-sm transition"
                 >
                   <Copy className="w-3.5 h-3.5" />
@@ -830,39 +874,23 @@ export default function CmsQrCodeStudioPage() {
             </div>
 
             <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Mã định danh (Tự động tạo)
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={generatedCode}
-                    onChange={(e) => setGeneratedCode(e.target.value)}
-                    className="flex-1 text-sm font-mono font-bold px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none text-slate-800 dark:text-slate-100"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setGeneratedCode(generateBase62())}
-                    className="px-3 py-2 text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold rounded-xl"
-                  >
-                    Sinh lại
-                  </button>
-                </div>
-              </div>
+              <p className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                Mã QR 10 ký tự sẽ được hệ thống tạo tự động sau khi lưu.
+              </p>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Điểm tham quan (POI) *</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Điểm tham quan (POI)</label>
                 <select
                   value={newPoiId}
                   onChange={(e) => setNewPoiId(Number(e.target.value))}
                   className="w-full text-sm px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none text-slate-800 dark:text-slate-100"
                 >
-                  {pois.map((p) => (
+                  {publishedPois.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} {p.wardName ? `(${p.wardName})` : ''}
                     </option>
                   ))}
+                  {publishedPois.length === 0 && <option value={0} disabled>Chưa có POI đã xuất bản</option>}
                 </select>
               </div>
 

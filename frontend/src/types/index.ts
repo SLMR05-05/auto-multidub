@@ -18,6 +18,7 @@ export interface Language {
 
 export interface Ward {
   id: number;
+  code?: string;
   name: string;
   district: string;
   city: string;
@@ -151,6 +152,8 @@ export interface AppUser {
   fullName: string;
   role: Role;
   isActive: boolean;
+  failedLoginAttempts?: number;
+  lockedUntil?: string | null;
   avatarUrl?: string;
   phoneNumber?: string;
   provider?: 'LOCAL' | 'GOOGLE' | 'APPLE' | 'FACEBOOK';

@@ -25,29 +25,30 @@ function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl bg-white p-6 shadow-sm border">
+    <form onSubmit={handleSubmit} className="space-y-4" autoComplete="on">
       <h2 className="text-lg font-bold text-slate-900">Đăng nhập</h2>
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-        placeholder="Email" className="w-full rounded-xl border px-3 py-2 text-sm" />
-      <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
-        placeholder="Mật khẩu" className="w-full rounded-xl border px-3 py-2 text-sm" />
-      <button disabled={status === 'loading'} className="w-full rounded-xl bg-emerald-600 py-2 text-sm font-semibold text-white">
+      <p className="-mt-2 text-xs text-slate-500">Tiếp tục hành trình khám phá Quận 4.</p>
+      {error && <p role="alert" aria-live="polite" className="text-sm text-red-600">{error}</p>}
+      <div className="space-y-2">
+        <label htmlFor="login-email" className="text-sm font-medium text-slate-700">Email</label>
+        <input id="login-email" type="email" name="email" autoComplete="email" required value={email}
+          onChange={(e) => setEmail(e.target.value)} placeholder="Email"
+          className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm transition-colors placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20" />
+      </div>
+      <div className="space-y-2">
+        <label htmlFor="login-password" className="text-sm font-medium text-slate-700">Mật khẩu</label>
+        <input id="login-password" type="password" name="password" autoComplete="current-password" required value={password}
+          onChange={(e) => setPassword(e.target.value)} placeholder="Mật khẩu"
+          className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm transition-colors placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20" />
+      </div>
+      <button disabled={status === 'loading'} className="min-h-[44px] w-full rounded-xl bg-emerald-700 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60">
         {status === 'loading' ? 'Đang xử lý…' : 'Đăng nhập'}
       </button>
-      <div className="flex gap-2">
-        <button type="button" onClick={async () => {
-          const t = prompt('Google ID token:'); if (t) { try { await useAuthStore.getState().loginWithGoogle(t); router.replace(callbackUrl); } catch (e) { setError(e instanceof Error ? e.message : 'Lỗi'); } }
-        }} className="flex-1 rounded-xl border py-2 text-xs font-semibold">Google</button>
-        <button type="button" onClick={async () => {
-          const t = prompt('Apple ID token:'); if (t) { try { await useAuthStore.getState().loginWithApple(t); router.replace(callbackUrl); } catch (e) { setError(e instanceof Error ? e.message : 'Lỗi'); } }
-        }} className="flex-1 rounded-xl border py-2 text-xs font-semibold">Apple</button>
-        <button type="button" onClick={async () => {
-          const t = prompt('Facebook access token:'); if (t) { try { await useAuthStore.getState().loginWithFacebook(t); router.replace(callbackUrl); } catch (e) { setError(e instanceof Error ? e.message : 'Lỗi'); } }
-        }} className="flex-1 rounded-xl border py-2 text-xs font-semibold">Facebook</button>
-      </div>
-      <p className="text-xs text-slate-500 text-center">
-        Chưa có tài khoản? <a href="/register" className="text-emerald-600 underline">Đăng ký</a>
+      <button type="button" aria-label="Đăng nhập bằng Google" onClick={async () => {
+        const t = prompt('Google ID token:'); if (t) { try { await useAuthStore.getState().loginWithGoogle(t); router.replace(callbackUrl); } catch (e) { setError(e instanceof Error ? e.message : 'Lỗi'); } }
+      }} className="mt-3 min-h-[44px] w-full rounded-xl border border-slate-300 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50">Google</button>
+      <p className="mt-4 text-center text-xs text-slate-500">
+        Chưa có tài khoản? <a href="/register" className="font-semibold text-emerald-700 underline underline-offset-2">Đăng ký</a>
       </p>
     </form>
   );

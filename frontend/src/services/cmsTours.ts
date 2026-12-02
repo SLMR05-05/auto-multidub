@@ -4,12 +4,13 @@ import { requestCms } from './cms';
 
 interface TourPoiItem { poiId: number; code: string; name: string; orderIndex: number; latitude: number; longitude: number; coverImageUrl: string | null }
 interface TourResponse {
-  id: number; code: string; name: string; description: string | null; status: string;
+  id: number; code: string; name: string; description: string | null;
+  estimatedMinutes: number | null; coverImageUrl: string | null; status: string;
   version: number; pois: TourPoiItem[] | null; createdAt: string; updatedAt: string;
 }
 interface PageResponse<T> { content: T[]; totalPages: number; totalElements?: number; number?: number }
 
-export interface TourInput { code: string; name: string; description: string }
+export interface TourInput { code: string; name: string; description: string; estimatedMinutes?: number | null; coverImageUrl?: string | null }
 
 function adaptPoi(item: TourPoiItem): Poi {
   const imageUrl = item.coverImageUrl ? apiUrl(item.coverImageUrl) : '';
@@ -25,9 +26,10 @@ function adaptTour(response: TourResponse): Tour {
   const pois = (response.pois ?? []).map((item) => ({ poi: adaptPoi(item), orderIndex: item.orderIndex }));
   return {
     id: response.id, code: response.code, name: response.name,
-    description: response.description ?? undefined, estimatedMinutes: 0,
+    description: response.description ?? undefined,
+    estimatedMinutes: response.estimatedMinutes ?? 0,
     status: response.status as TourStatus, version: response.version,
-    coverImageUrl: pois[0]?.poi.images?.[0]?.imageUrl, pois,
+    coverImageUrl: response.coverImageUrl ?? pois[0]?.poi.images?.[0]?.imageUrl, pois,
   };
 }
 

@@ -70,6 +70,10 @@ public class OfflinePackageService {
         String language = poiService.normalizeLanguage(request.languageCode());
         long version = versions.current();
         List<Poi> published = poiService.publishedForPackage(request.tourId(), request.wardId());
+        if (published.stream().anyMatch(Poi::isPendingChanges)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Có POI đang có thay đổi chờ xuất bản; hãy xuất bản trước khi tạo gói offline.");
+        }
         if (published.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "No published POIs match this package scope");
@@ -124,6 +128,10 @@ public class OfflinePackageService {
         // up a newer publication; its manifest records the actual snapshot version.
         pkg.setDataVersion(versions.current());
         List<Poi> published = poiService.publishedForPackage(pkg.getTourId(), pkg.getWardId());
+        if (published.stream().anyMatch(Poi::isPendingChanges)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Published content changed; publish before building this package");
+        }
         pkg.setPoiCount(published.size());
         return build(pkg, published, pkg.getLanguageCode());
     }
@@ -181,6 +189,37 @@ public class OfflinePackageService {
         audit.record("DELETE_OFFLINE_PACKAGE", "OFFLINE_PACKAGE", id, toResponse(pkg), null);
         packages.delete(pkg);
     }
+
+    /** Keep the newest READY package per scope+language, remove older READY duplicates. */
+    @Transactional
+    public int pruneStale() {
+        List<OfflinePackage> all = packages.findAllByOrderByCreatedAtDesc();
+        Map<String, Long> newestReady = new HashMap<>();
+        for (OfflinePackage pkg : all) {
+            if (pkg.getStatus() == PackageStatus.READY) {
+                newestReady.putIfAbsent(packageGroup(pkg), pkg.getId());
+            }
+        }
+        int removed = 0;
+        for (OfflinePackage pkg : all) {
+            if (pkg.getStatus() == PackageStatus.READY
+                    && !Objects.equals(newestReady.get(packageGroup(pkg)), pkg.getId())) {
+                storage.deleteQuietly(pkg.getFilePath());
+                packages.delete(pkg);
+                removed++;
+            }
+        }
+        if (removed > 0) {
+            audit.record("PRUNE_OFFLINE_PACKAGES", "OFFLINE_PACKAGE", null, null,
+                    Map.of("removed", removed));
+        }
+        return removed;
+    }
+
+    private String packageGroup(OfflinePackage pkg) {
+        return pkg.getLanguageCode() + ":" + pkg.getTourId() + ":" + pkg.getWardId();
+    }
+
 
     @Transactional(readOnly = true)
     public OfflinePackage find(Long id) {

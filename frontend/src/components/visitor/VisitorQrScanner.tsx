@@ -28,6 +28,7 @@ export default function VisitorQrScanner({ onDetected }: Props) {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
         if (!active || !videoRef.current) return;
+        videoRef.current.muted = true;
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
         setScanning(true);
@@ -69,7 +70,7 @@ export default function VisitorQrScanner({ onDetected }: Props) {
   if (supported === false) {
     return (
       <div className="rounded-2xl bg-slate-800 p-4 text-sm text-slate-300">
-        <QrCode className="inline w-4 h-4 mr-1" />
+        <QrCode aria-hidden="true" className="inline w-4 h-4 mr-1" />
         Trình duyệt không hỗ trợ quét QR tự động. Vui lòng nhập mã thủ công bên dưới.
       </div>
     );
@@ -78,15 +79,15 @@ export default function VisitorQrScanner({ onDetected }: Props) {
   return (
     <div className="space-y-2">
       <div className="relative overflow-hidden rounded-2xl bg-black">
-        <video ref={videoRef} className="w-full" playsInline muted />
+        <video ref={videoRef} className="w-full" playsInline aria-label="Khung hình camera quét mã QR" />
         {scanning && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div className="h-48 w-48 border-2 border-emerald-400 rounded-lg" />
           </div>
         )}
       </div>
-      {error && <p className="text-sm text-red-300">{error}</p>}
-      {!scanning && !error && <p className="text-sm text-slate-300">Đang mở camera…</p>}
+      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+      {!scanning && !error && <p role="status" className="text-sm text-slate-300">Đang mở camera…</p>}
     </div>
   );
 }

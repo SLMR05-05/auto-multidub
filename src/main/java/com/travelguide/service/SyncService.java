@@ -61,8 +61,10 @@ public class SyncService {
                         qr.getBusStop() == null ? null : qr.getBusStop().getId(),
                         qr.isActive(), qr.getLabel(), qr.getVersion()))
                 .toList();
+        List<String> activeLanguages = languages.activeCodes();
         List<SyncPackage> offlinePackages = packages.findByStatusOrderByCreatedAtDesc(PackageStatus.READY)
                 .stream()
+                .filter(pkg -> activeLanguages.contains(pkg.getLanguageCode()))
                 .map(pkg -> new SyncPackage(pkg.getId(), pkg.getCode(), pkg.getName(),
                         pkg.getLanguageCode(), pkg.getDataVersion(), pkg.getSizeBytes(),
                         pkg.getChecksumSha256(), pkg.getPoiCount(),

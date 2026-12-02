@@ -73,6 +73,13 @@ public class Poi {
     @Column(nullable = false)
     private LocalDateTime updatedAt = LocalDateTime.now();
 
+    /** Immutable content served to visitors until the next publish. */
+    @Column(columnDefinition = "LONGTEXT")
+    private String publishedContent;
+
+    @Column(nullable = false)
+    private boolean pendingChanges = false;
+
     @PreUpdate
     void onUpdate() {
         updatedAt = LocalDateTime.now();
@@ -106,4 +113,8 @@ public class Poi {
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public String getPublishedContent() { return publishedContent; }
+    public void setPublishedContent(String publishedContent) { this.publishedContent = publishedContent; }
+    public boolean isPendingChanges() { return pendingChanges; }
+    public void setPendingChanges(boolean pendingChanges) { this.pendingChanges = pendingChanges; }
 }

@@ -63,7 +63,7 @@ export default function VisitorSettingsPage() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-6">
           <h1 className="text-xl md:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
-            <Settings className="w-6 h-6 text-emerald-600" /> Cài đặt hệ thống
+            <Settings className="w-6 h-6 text-emerald-600" /> Cài đặt trải nghiệm
           </h1>
         </div>
 
@@ -77,7 +77,7 @@ export default function VisitorSettingsPage() {
               {languages.map((lang) => {
                 const isSelected = currentLang === lang.code;
                 return (
-                  <button key={lang.code} onClick={() => setLanguage(lang.code)}
+                  <button key={lang.code} onClick={() => setLanguage(lang.code)} aria-pressed={isSelected}
                     className={`flex items-center justify-between p-3 rounded-2xl border text-left transition-all ${isSelected ? 'border-emerald-500 bg-emerald-50/70 text-emerald-900 font-bold ring-2 ring-emerald-500/20' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
                     <div>
                       <p className="text-xs font-bold">{lang.nativeName}</p>
@@ -90,10 +90,10 @@ export default function VisitorSettingsPage() {
             </div>
             <div className="pt-4 border-t border-slate-100">
               <div className="flex justify-between items-center mb-2">
-                <span className="text-xs font-bold text-slate-700">Tốc độ đọc TTS:</span>
+                <label htmlFor="tts-speed" className="text-xs font-bold text-slate-700">Tốc độ đọc TTS:</label>
                 <span className="text-xs font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">{settings.ttsSpeed.toFixed(1)}x</span>
               </div>
-              <input type="range" min="0.8" max="1.5" step="0.1" value={settings.ttsSpeed}
+              <input id="tts-speed" type="range" min="0.8" max="1.5" step="0.1" value={settings.ttsSpeed}
                 onChange={(e) => settings.setTtsSpeed(parseFloat(e.target.value))}
                 className="w-full accent-emerald-600 cursor-pointer" />
             </div>
@@ -105,8 +105,8 @@ export default function VisitorSettingsPage() {
               <Sliders className="w-4 h-4 text-emerald-600" /> GPS & Geofence
             </h2>
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Độ nhạy GPS</label>
-              <select value={settings.gpsMode} onChange={(e) => settings.setGpsMode(e.target.value as any)}
+              <label htmlFor="gps-mode" className="text-xs font-bold text-slate-700 block mb-1">Độ nhạy GPS</label>
+              <select id="gps-mode" value={settings.gpsMode} onChange={(e) => settings.setGpsMode(e.target.value as any)}
                 className="w-full rounded-xl border px-3 py-2 text-sm">
                 <option value="SAVER">Tiết kiệm pin (15s, 80m)</option>
                 <option value="BALANCED">Cân bằng (5s, 50m)</option>
@@ -114,8 +114,8 @@ export default function VisitorSettingsPage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Hệ số bán kính</label>
-              <select value={settings.radiusMultiplier} onChange={(e) => settings.setRadiusMultiplier(parseFloat(e.target.value))}
+              <label htmlFor="radius-multiplier" className="text-xs font-bold text-slate-700 block mb-1">Hệ số bán kính</label>
+              <select id="radius-multiplier" value={settings.radiusMultiplier} onChange={(e) => settings.setRadiusMultiplier(parseFloat(e.target.value))}
                 className="w-full rounded-xl border px-3 py-2 text-sm">
                 <option value={0.5}>×0.5</option>
                 <option value={1.0}>×1.0</option>
@@ -128,6 +128,7 @@ export default function VisitorSettingsPage() {
                 <p className="text-[11px] text-slate-500">GPS không tự phát khi tắt</p>
               </div>
               <button onClick={() => settings.setAutoPlay(!settings.autoPlay)}
+                role="switch" aria-checked={settings.autoPlay} aria-label="Tự động phát khi đến gần"
                 className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${settings.autoPlay ? 'bg-emerald-600 justify-end' : 'bg-slate-300 justify-start'}`}>
                 <div className="w-4 h-4 rounded-full bg-white shadow-xs"></div>
               </button>
@@ -145,6 +146,7 @@ export default function VisitorSettingsPage() {
                 <p className="text-[11px] text-slate-500">Giúp cải thiện điểm tham quan</p>
               </div>
               <button onClick={() => void handleConsentChange(!settings.analyticsConsent)}
+                role="switch" aria-checked={settings.analyticsConsent} aria-label="Gửi vị trí ẩn danh"
                 className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${settings.analyticsConsent ? 'bg-emerald-600 justify-end' : 'bg-slate-300 justify-start'}`}>
                 <div className="w-4 h-4 rounded-full bg-white shadow-xs"></div>
               </button>

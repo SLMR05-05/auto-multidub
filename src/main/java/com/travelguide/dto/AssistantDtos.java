@@ -22,4 +22,9 @@ public class AssistantDtos {
 
     public record ConversationStatsResponse(long sessions, long messages, long userMessages,
                                            long assistantMessages, java.util.Map<String, Long> languageDistribution) {}
+
+    public record TopQuestion(String text, long count, String languageCode, Long poiId, String poiName) {}
+
+    public record QuestionStatsResponse(List<TopQuestion> items, java.util.Map<String, Long> byLanguage,
+                                        java.util.Map<String, Long> byPoi) {}
 }

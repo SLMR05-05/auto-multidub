@@ -12,8 +12,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
+import java.time.LocalTime;
+import java.util.*;
 
 @Service
 public class AssistantService {
@@ -102,6 +104,50 @@ public class AssistantService {
             langDist.merge(s.getLanguageCode(), 1L, Long::sum);
         }
         return new ConversationStatsResponse(sessionCount, messageCount, user, assistant, langDist);
+    }
+
+
+    @Transactional(readOnly = true)
+    public QuestionStatsResponse topQuestions(LocalDate from, LocalDate to, int limit) {
+        LocalDate end = to == null ? LocalDate.now() : to;
+        LocalDate start = from == null ? end.minusDays(29) : from;
+        if (start.isAfter(end)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "from must be before or equal to to");
+        }
+        List<ConversationMessage> userMessages = messages
+                .findBySenderTypeAndCreatedAtBetweenOrderByCreatedAtDesc(
+                        "USER", start.atStartOfDay(), end.atTime(LocalTime.MAX));
+
+        Map<String, List<ConversationMessage>> grouped = new LinkedHashMap<>();
+        for (ConversationMessage message : userMessages) {
+            String key = message.getContent() == null ? "" : message.getContent().trim().toLowerCase();
+            if (!key.isBlank()) grouped.computeIfAbsent(key, ignored -> new ArrayList<>()).add(message);
+        }
+
+        List<TopQuestion> items = grouped.values().stream()
+                .sorted((a, b) -> Integer.compare(b.size(), a.size()))
+                .limit(Math.min(Math.max(limit, 1), 50))
+                .map(group -> {
+                    ConversationMessage latest = group.get(0);
+                    ConversationSession session = latest.getSession();
+                    Poi poi = session == null ? null : session.getCurrentPoi();
+                    return new TopQuestion(latest.getContent().trim(), group.size(),
+                            session == null ? null : session.getLanguageCode(),
+                            poi == null ? null : poi.getId(), poi == null ? null : poi.getName());
+                })
+                .toList();
+
+        Map<String, Long> byLanguage = new LinkedHashMap<>();
+        Map<String, Long> byPoi = new LinkedHashMap<>();
+        for (ConversationMessage message : userMessages) {
+            ConversationSession session = message.getSession();
+            if (session != null) {
+                byLanguage.merge(session.getLanguageCode(), 1L, Long::sum);
+                Poi poi = session.getCurrentPoi();
+                byPoi.merge(poi == null ? "Không gắn POI" : poi.getName(), 1L, Long::sum);
+            }
+        }
+        return new QuestionStatsResponse(items, byLanguage, byPoi);
     }
 
     @Transactional

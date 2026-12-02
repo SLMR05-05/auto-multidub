@@ -181,8 +181,22 @@ class PoiCreationFlowTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Mới\",\"description\":\"Mô tả mới\",\"ttsScript\":\"Kịch bản mới\"}"))
                 .andExpect(status().isOk());
+        assertEquals(republishVersion, versions.current(),
+                "Editing published content must stay pending until publish");
+        JsonNode pendingSync = mapper.readTree(mvc.perform(get("/api/v1/app/sync")
+                        .param("sinceVersion", Long.toString(republishVersion)).param("lang", "vi"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        for (JsonNode pending : pendingSync.get("pois")) {
+            assertNotEquals("Mới", pending.get("localizedName").asText(),
+                    "Visitor must keep seeing the published snapshot");
+        }
+        mvc.perform(post("/api/v1/admin/publish").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"poiIds\":[" + id + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.publishedCount").value(1));
         assertEquals(republishVersion + 1, versions.current(),
-                "Editing published content must advance data_version");
+                "Publishing pending content advances data_version");
         mvc.perform(get("/api/v1/app/sync").param("sinceVersion", Long.toString(republishVersion)).param("lang", "vi"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pois[?(@.id == " + id + ")].localizedName",

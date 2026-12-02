@@ -1,6 +1,8 @@
 package com.travelguide.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelguide.dto.CommonDtos.PageResponse;
+import com.travelguide.dto.PublishedPoiContent;
 import com.travelguide.dto.PoiDtos;
 import com.travelguide.dto.PoiDtos.*;
 import com.travelguide.dto.SyncDtos.SyncPoi;
@@ -8,7 +10,6 @@ import com.travelguide.entity.*;
 import com.travelguide.repository.*;
 import com.travelguide.util.CodeUtils;
 import com.travelguide.util.GeoUtils;
-import com.travelguide.util.LanguageCatalog;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -39,6 +40,8 @@ public class PoiService {
     private final AuditService audit;
     private final ApplicationEventPublisher events;
     private final LanguageService languages;
+    private final ObjectMapper objectMapper;
+    private final StorageService storage;
 
     public PoiService(PoiRepository pois,
                       PoiTranslationRepository translations,
@@ -51,7 +54,7 @@ public class PoiService {
                       BusStopRepository busStops,
                       DataVersionService versions,
                       AuditService audit, ApplicationEventPublisher events,
-                      LanguageService languages) {
+                      LanguageService languages, ObjectMapper objectMapper, StorageService storage) {
         this.pois = pois;
         this.translations = translations;
         this.audios = audios;
@@ -65,6 +68,8 @@ public class PoiService {
         this.audit = audit;
         this.events = events;
         this.languages = languages;
+        this.objectMapper = objectMapper;
+        this.storage = storage;
     }
 
     // ------------------------------------------------------------------
@@ -110,7 +115,7 @@ public class PoiService {
     public EditorResponse saveEditor(Long id, EditorRequest request) {
         Long poiId = id == null ? create(request.poi()).id() : update(id, request.poi()).id();
         for (Map.Entry<String, TranslationRequest> entry : request.translations().entrySet()) {
-            upsertTranslation(poiId, entry.getKey(), entry.getValue());
+            upsertTranslationQuietly(poiId, entry.getKey(), entry.getValue());
         }
         return editor(poiId);
     }
@@ -162,6 +167,7 @@ public class PoiService {
     @Transactional
     public AdminResponse update(Long id, PoiRequest request) {
         Poi poi = find(id);
+        ensurePublishedSnapshot(poi);
         AdminResponse before = toAdmin(poi);
 
         if (request.code() != null && !request.code().isBlank()
@@ -204,8 +210,19 @@ public class PoiService {
         }
         AdminResponse before = toAdmin(poi);
         poi.setStatus(PoiStatus.ARCHIVED);
+        qrCodes.findByPoiId(id).stream()
+                .filter(QrCode::isActive)
+                .forEach(qr -> {
+                    qr.setActive(false);
+                    qr.setVersion(versions.next());
+                    qrCodes.save(qr);
+                    audit.record("DISABLE", "QR_CODE", qr.getId(), null,
+                            Map.of("reason", "POI archived"));
+                });
         if (poi.isPreviouslyPublished()) {
-            poi.setVersion(versions.next());
+            long version = versions.next();
+            poi.setVersion(version);
+            events.publishEvent(new CatalogPublished(version));
         }
         pois.save(poi);
         audit.record("ARCHIVE", "POI", id, before, toAdmin(poi));
@@ -241,6 +258,8 @@ public class PoiService {
             poi.setStatus(PoiStatus.PUBLISHED);
             poi.setPreviouslyPublished(true);
             poi.setVersion(version);
+            poi.setPendingChanges(false);
+            poi.setPublishedContent(serializePublishedContent(poi));
             audit.record("PUBLISH", "POI", poi.getId(), null,
                     Map.of("version", version, "status", "PUBLISHED"));
         }
@@ -261,7 +280,18 @@ public class PoiService {
 
     @Transactional
     public TranslationResponse upsertTranslation(Long poiId, String languageCode, TranslationRequest request) {
+        return upsertTranslation(poiId, languageCode, request, true);
+    }
+
+    /** Bulk callers (editor save, CSV import) bump the catalog once themselves. */
+    public TranslationResponse upsertTranslationQuietly(Long poiId, String languageCode, TranslationRequest request) {
+        return upsertTranslation(poiId, languageCode, request, false);
+    }
+
+    private TranslationResponse upsertTranslation(Long poiId, String languageCode,
+                                                  TranslationRequest request, boolean touch) {
         Poi poi = find(poiId);
+        ensurePublishedSnapshot(poi);
         String language = normalizeLanguage(languageCode);
         PoiTranslation translation = translations.findByPoiIdAndLanguageCode(poiId, language)
                 .orElseGet(() -> {
@@ -274,15 +304,17 @@ public class PoiService {
         translation.setDescription(request.description());
         translation.setTtsScript(request.ttsScript());
         translation = translations.save(translation);
-        touchIfPublished(poi);
+        if (touch) touchIfPublished(poi);
         audit.record("UPSERT_TRANSLATION", "POI", poiId, null,
                 Map.of("language", language, "name", translation.getName()));
         return toTranslationResponse(translation);
     }
 
+
     @Transactional
     public void deleteTranslation(Long poiId, String languageCode) {
         Poi poi = find(poiId);
+        ensurePublishedSnapshot(poi);
         String language = normalizeLanguage(languageCode);
         PoiTranslation translation = translations.findByPoiIdAndLanguageCode(poiId, language)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Translation not found"));
@@ -313,13 +345,18 @@ public class PoiService {
                             audio == null ? null : toAudioResponse(audio));
                 })
                 .toList();
+        int translatedCount = (int) cells.stream().filter(CoverageCell::hasTranslation).count();
+        int audioCount = (int) cells.stream().filter(CoverageCell::hasAudio).count();
         return new CoverageResponse(poi.getId(), poi.getCode(), poi.getName(),
-                translationMap.size(), audioMap.size(), cells);
+                translatedCount, audioCount, cells);
     }
 
     @Transactional(readOnly = true)
     public List<CoverageResponse> coverageAll() {
-        return pois.findAll().stream().map(poi -> coverage(poi.getId())).toList();
+        return pois.findAll().stream()
+                .filter(poi -> poi.getStatus() != PoiStatus.ARCHIVED)
+                .map(poi -> coverage(poi.getId()))
+                .toList();
     }
 
     // ------------------------------------------------------------------
@@ -359,15 +396,20 @@ public class PoiService {
 
         List<Summary> result = new ArrayList<>();
         for (Poi poi : published) {
+            PublishedPoiContent.Content snapshot = readPublishedContent(poi);
+            double poiLatitude = snapshot == null ? poi.getLatitude() : snapshot.latitude();
+            double poiLongitude = snapshot == null ? poi.getLongitude() : snapshot.longitude();
             Double distance = null;
             if (latitude != null && longitude != null) {
-                distance = GeoUtils.distanceMeters(latitude, longitude, poi.getLatitude(), poi.getLongitude());
+                distance = GeoUtils.distanceMeters(latitude, longitude, poiLatitude, poiLongitude);
                 if (maxDistanceMeters != null && distance > maxDistanceMeters) {
                     continue;
                 }
             }
-            result.add(toSummary(poi, language, translationMap.getOrDefault(poi.getId(), List.of()),
-                    imageMap.getOrDefault(poi.getId(), List.of()), distance));
+            result.add(snapshot == null
+                    ? toSummary(poi, language, translationMap.getOrDefault(poi.getId(), List.of()),
+                            imageMap.getOrDefault(poi.getId(), List.of()), distance)
+                    : toSummary(poi, language, snapshot, distance));
         }
         if (latitude != null) {
             result.sort(Comparator.comparing(Summary::distanceMeters,
@@ -384,7 +426,26 @@ public class PoiService {
         if (poi.getStatus() != PoiStatus.PUBLISHED) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "POI not found");
         }
-        return buildDetail(poi, language);
+        PublishedPoiContent.Content snapshot = readPublishedContent(poi);
+        if (snapshot == null) {
+            return buildDetail(poi, language);
+        }
+        PublishedPoiContent.Translation selected = selectSnapshotTranslation(snapshot.translations(), language);
+        boolean missing = selected == null || !selected.languageCode().equals(language);
+        Summary summary = toSummary(poi, language, snapshot, null);
+        return new Detail(summary,
+                selected == null ? null : selected.ttsScript(),
+                missing ? "Chưa có bản dịch" : null,
+                snapshot.audios(), snapshot.images(), publishedTourRefs(poi));
+    }
+
+    private List<TourRef> publishedTourRefs(Poi poi) {
+        return tourPois.findByPoiId(poi.getId()).stream()
+                .filter(tp -> tp.getTour().getStatus() == TourStatus.PUBLISHED)
+                .sorted(Comparator.comparingInt(TourPoi::getOrderIndex))
+                .map(tp -> new TourRef(tp.getTour().getId(), tp.getTour().getCode(),
+                        tp.getTour().getName(), tp.getOrderIndex()))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -415,6 +476,29 @@ public class PoiService {
 
         List<SyncPoi> result = new ArrayList<>();
         for (Poi poi : changed) {
+            PublishedPoiContent.Content snapshot = readPublishedContent(poi);
+            if (snapshot != null && poi.getStatus() == PoiStatus.PUBLISHED) {
+                PublishedPoiContent.Translation selectedSnapshot =
+                        selectSnapshotTranslation(snapshot.translations(), language);
+                boolean missingSnapshot = selectedSnapshot == null
+                        || !selectedSnapshot.languageCode().equals(language);
+                String coverSnapshot = snapshot.images().stream().filter(ImageResponse::coverImage)
+                        .map(ImageResponse::url).findFirst().orElse(null);
+                List<Long> snapshotTourIds = tourMap.getOrDefault(poi.getId(), List.of()).stream()
+                        .map(tp -> tp.getTour().getId())
+                        .filter(publishedTours::containsKey)
+                        .toList();
+                result.add(new SyncPoi(poi.getId(), poi.getCode(), snapshot.name(),
+                        selectedSnapshot == null ? snapshot.name() : selectedSnapshot.name(),
+                        selectedSnapshot == null ? null : selectedSnapshot.description(),
+                        selectedSnapshot == null ? null : selectedSnapshot.ttsScript(),
+                        selectedSnapshot == null ? language : selectedSnapshot.languageCode(), missingSnapshot,
+                        snapshot.latitude(), snapshot.longitude(), snapshot.radiusMeters(), snapshot.priority(),
+                        snapshot.cooldownMinutes(), poi.getStatus().name(),
+                        snapshot.wardId(), snapshot.wardName(), snapshot.busStopId(), snapshot.busStopName(),
+                        coverSnapshot, poi.getVersion(), snapshot.audios(), snapshot.images(), snapshotTourIds));
+                continue;
+            }
             List<PoiTranslation> poiTranslations = translationMap.getOrDefault(poi.getId(), List.of());
             PoiTranslation selected = selectTranslation(poiTranslations, language);
             boolean missing = selected == null || !selected.getLanguageCode().equals(language);
@@ -520,6 +604,12 @@ public class PoiService {
         return toAdmin(poi, translationCount, audioCount, imageCount);
     }
 
+    public void ensurePublishedSnapshot(Poi poi) {
+        if (poi.getStatus() == PoiStatus.PUBLISHED && poi.getPublishedContent() == null) {
+            poi.setPublishedContent(serializePublishedContent(poi));
+        }
+    }
+
     private AdminResponse toAdmin(Poi poi, int translationCount, int audioCount, int imageCount) {
         return new AdminResponse(poi.getId(), poi.getCode(), poi.getName(), poi.getStatus().name(),
                 poi.getLatitude(), poi.getLongitude(), poi.getRadiusMeters(), poi.getPriority(),
@@ -528,7 +618,7 @@ public class PoiService {
                 poi.getWard() == null ? null : poi.getWard().getName(),
                 poi.getBusStop() == null ? null : poi.getBusStop().getId(),
                 poi.getBusStop() == null ? null : poi.getBusStop().getName(),
-                poi.getVersion(), poi.isPreviouslyPublished(),
+                poi.getVersion(), poi.isPreviouslyPublished(), poi.isPendingChanges(),
                 translationCount, audioCount, imageCount,
                 poi.getCreatedAt(), poi.getUpdatedAt());
     }
@@ -543,6 +633,54 @@ public class PoiService {
             counts.put((Long) row[0], ((Long) row[1]).intValue());
         }
         return counts;
+    }
+
+    public Summary toSummary(Poi poi, String language, PublishedPoiContent.Content snapshot, Double distance) {
+        PublishedPoiContent.Translation selected = selectSnapshotTranslation(snapshot.translations(), language);
+        boolean missing = selected == null || !selected.languageCode().equals(language);
+        String name = selected != null ? selected.name() : snapshot.name();
+        String description = selected != null ? selected.description() : null;
+        String cover = snapshot.images().stream().filter(ImageResponse::coverImage)
+                .map(ImageResponse::url).findFirst().orElse(null);
+        return new Summary(poi.getId(), poi.getCode(), name, description,
+                selected == null ? language : selected.languageCode(), missing,
+                snapshot.latitude(), snapshot.longitude(), snapshot.radiusMeters(), snapshot.priority(),
+                snapshot.cooldownMinutes(), poi.getStatus().name(),
+                snapshot.wardId(), snapshot.wardName(), snapshot.busStopId(), snapshot.busStopName(),
+                cover, distance, poi.getVersion(), poi.getUpdatedAt());
+    }
+
+    public String publishedName(Poi poi) {
+        PublishedPoiContent.Content snapshot = readPublishedContent(poi);
+        return snapshot == null ? poi.getName() : snapshot.name();
+    }
+
+    public double publishedLatitude(Poi poi) {
+        PublishedPoiContent.Content snapshot = readPublishedContent(poi);
+        return snapshot == null ? poi.getLatitude() : snapshot.latitude();
+    }
+
+    public double publishedLongitude(Poi poi) {
+        PublishedPoiContent.Content snapshot = readPublishedContent(poi);
+        return snapshot == null ? poi.getLongitude() : snapshot.longitude();
+    }
+
+    public String publishedCover(Poi poi, List<PoiImage> fallbackImages) {
+        PublishedPoiContent.Content snapshot = readPublishedContent(poi);
+        if (snapshot == null) return coverUrl(fallbackImages);
+        return snapshot.images().stream().filter(ImageResponse::coverImage)
+                .map(ImageResponse::url).findFirst().orElse(null);
+    }
+
+    public PublishedPoiContent.Translation selectSnapshotTranslation(
+            List<PublishedPoiContent.Translation> available, String language) {
+        Map<String, PublishedPoiContent.Translation> byLanguage = available.stream()
+                .collect(Collectors.toMap(PublishedPoiContent.Translation::languageCode,
+                        Function.identity(), (a, b) -> a));
+        PublishedPoiContent.Translation selected = byLanguage.get(language);
+        if (selected == null) selected = byLanguage.get("en");
+        if (selected == null) selected = byLanguage.get("vi");
+        return selected;
     }
 
     public Summary toSummary(Poi poi, String language, List<PoiTranslation> poiTranslations,
@@ -562,6 +700,28 @@ public class PoiService {
                 coverUrl(poiImages),
                 distance == null ? null : Math.round(distance * 10.0) / 10.0,
                 poi.getVersion(), poi.getUpdatedAt());
+    }
+
+    private AudioResponse toSnapshotAudio(PoiAudio audio) {
+        String format = audio.getFormat() == null ? "mp3" : audio.getFormat();
+        String checksum = audio.getChecksumSha256() == null ? "file" : audio.getChecksumSha256().substring(0, 12);
+        String fileName = "audio-" + audio.getId() + "-" + checksum + "." + format;
+        storage.snapshotCopy(storage.resolve(audio.getFilePath()),
+                storage.audioDirectory().resolve("snapshots"), fileName);
+        return new AudioResponse(audio.getId(), audio.getLanguageCode(), audio.getFileName(),
+                audio.getContentType(), audio.getFormat(), audio.getSizeBytes(),
+                audio.getDurationSeconds(), audio.getChecksumSha256(),
+                "/api/v1/media/audio/snapshot/" + fileName);
+    }
+
+    private ImageResponse toSnapshotImage(PoiImage image) {
+        String extension = StorageService.extensionOf(image.getFileName(), "jpg");
+        String fileName = "image-" + image.getId() + "-" + UUID.randomUUID() + "." + extension;
+        storage.snapshotCopy(storage.resolve(image.getFilePath()),
+                storage.imageDirectory().resolve("snapshots"), fileName);
+        return new ImageResponse(image.getId(), image.getFileName(), image.getContentType(),
+                image.getSizeBytes(), image.getSortOrder(), image.isCoverImage(),
+                "/api/v1/media/images/snapshot/" + fileName);
     }
 
     public AudioResponse toAudioResponse(PoiAudio audio) {
@@ -602,6 +762,55 @@ public class PoiService {
     // Validation helpers
     // ------------------------------------------------------------------
 
+    public void assertPublishable(Poi poi) {
+        if (poi.getStatus() != PoiStatus.PUBLISHED) return;
+        List<PublishIssue> issues = validateForPublish(poi);
+        if (!issues.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Publish gate: " + issues.stream().map(PublishIssue::message)
+                            .collect(java.util.stream.Collectors.joining("; ")));
+        }
+    }
+
+    /** Immutable content snapshot used by every visitor-facing read. */
+    private String serializePublishedContent(Poi poi) {
+        try {
+            return objectMapper.writeValueAsString(buildPublishedContent(poi));
+        } catch (Exception ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Cannot snapshot POI content: " + ex.getMessage());
+        }
+    }
+
+    public PublishedPoiContent.Content readPublishedContent(Poi poi) {
+        if (poi.getPublishedContent() == null || poi.getPublishedContent().isBlank()) return null;
+        try {
+            return objectMapper.readValue(poi.getPublishedContent(), PublishedPoiContent.Content.class);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private PublishedPoiContent.Content buildPublishedContent(Poi poi) {
+        List<PublishedPoiContent.Translation> snapshots = translations
+                .findByPoiId(poi.getId()).stream()
+                .sorted(Comparator.comparing(PoiTranslation::getLanguageCode))
+                .map(item -> new PublishedPoiContent.Translation(item.getLanguageCode(),
+                        item.getName(), item.getDescription(), item.getTtsScript()))
+                .toList();
+        List<AudioResponse> audioSnapshots = audios.findByPoiIdOrderByLanguageCodeAsc(poi.getId()).stream()
+                .map(this::toSnapshotAudio).toList();
+        List<ImageResponse> imageSnapshots = images.findByPoiIdOrderBySortOrderAsc(poi.getId()).stream()
+                .map(this::toSnapshotImage).toList();
+        return new PublishedPoiContent.Content(poi.getName(), poi.getLatitude(), poi.getLongitude(),
+                poi.getRadiusMeters(), poi.getPriority(), poi.getCooldownMinutes(),
+                poi.getWard() == null ? null : poi.getWard().getId(),
+                poi.getWard() == null ? null : poi.getWard().getName(),
+                poi.getBusStop() == null ? null : poi.getBusStop().getId(),
+                poi.getBusStop() == null ? null : poi.getBusStop().getName(),
+                snapshots, audioSnapshots, imageSnapshots);
+    }
+
     private List<PublishIssue> validateForPublish(Poi poi) {
         List<PublishIssue> issues = new ArrayList<>();
         if (poi.getStatus() == PoiStatus.ARCHIVED) {
@@ -641,9 +850,7 @@ public class PoiService {
             poi.setStatus(PoiStatus.DRAFT);
         }
         if (poi.getStatus() == PoiStatus.PUBLISHED) {
-            long version = versions.next();
-            poi.setVersion(version);
-            events.publishEvent(new CatalogPublished(version));
+            poi.setPendingChanges(true);
         }
     }
 
@@ -686,10 +893,10 @@ public class PoiService {
         if (languageCode == null || languageCode.isBlank()) {
             return "vi";
         }
-        String normalized = LanguageCatalog.normalize(languageCode);
-        if (!LanguageCatalog.supports(normalized)) {
+        String normalized = languages.normalize(languageCode);
+        if (normalized == null || !languages.supports(normalized)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Unsupported language. Supported: " + String.join(", ", LanguageCatalog.codes()));
+                    "Unsupported language. Supported: " + String.join(", ", languages.activeCodes()));
         }
         return normalized;
     }

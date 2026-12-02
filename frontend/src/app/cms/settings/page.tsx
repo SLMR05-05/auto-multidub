@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { getCmsSettings, updateCmsSetting } from '@/services/cmsSettings';
 
 const GROUPS: { title: string; keys: string[] }[] = [
-  { title: 'Geofence', keys: ['debounce_seconds', 'hysteresis_factor', 'cooldown_minutes', 'gps_accuracy_threshold_m', 'gps_jump_speed_kmh', 'approach_margin_meters'] },
+  { title: 'Geofence', keys: ['debounce_seconds', 'hysteresis_factor', 'cooldown_minutes', 'gps_accuracy_threshold_m', 'gps_jump_speed_kmh', 'approach_margin_m'] },
   { title: 'Audio', keys: ['audio_queue_capacity', 'audio_queue_ttl_seconds', 'min_valid_listen_seconds'] },
   { title: 'Tracking', keys: ['location_interval_moving_seconds', 'location_interval_stationary_seconds', 'raw_location_retention_days'] },
   { title: 'Hệ thống', keys: ['playback_log_retention_months', 'default_language', 'data_version'] },
@@ -47,13 +47,14 @@ export default function CmsSettingsPage() {
         <section key={group.title} className="rounded-2xl border bg-white p-5 space-y-3">
           <h2 className="font-bold text-slate-800">{group.title}</h2>
           {group.keys.map((key) => (
-            <div key={key} className="flex items-center gap-3">
-              <label className="flex-1 text-xs font-mono text-slate-600">{key}</label>
+            <div key={key} className="flex flex-wrap items-center gap-2 sm:gap-3">
+              <label htmlFor={`setting-${key}`} className="flex-1 min-w-0 break-words text-xs font-mono text-slate-600">{key}</label>
               <input
+                id={`setting-${key}`}
                 value={settings[key] ?? ''}
                 disabled={key === 'data_version'}
                 onChange={(e) => setSettings((prev) => ({ ...prev, [key]: e.target.value }))}
-                className="w-40 rounded border px-2 py-1 text-sm"
+                className="w-32 sm:w-40 rounded border px-2 py-1 text-sm"
               />
               {key !== 'data_version' && (
                 <button onClick={() => void save(key)} disabled={savingKey === key}

@@ -97,12 +97,12 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
           const { done, value } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\\n');
+          const lines = buffer.split('\n');
           buffer = lines.pop() ?? '';
           for (const line of lines) {
             if (line.startsWith('event:')) { currentEvent = line.slice(6).trim(); continue; }
             if (!line.startsWith('data:')) continue;
-            const payload = line.slice(5).trim();
+            const payload = line.slice(5).replace(/^ /, '').replace(/\r$/, '');
             if (!payload) continue;
             if (currentEvent === 'token') {
               fullText += payload;

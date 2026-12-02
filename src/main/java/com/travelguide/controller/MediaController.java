@@ -3,6 +3,7 @@ package com.travelguide.controller;
 import com.travelguide.entity.PoiAudio;
 import com.travelguide.entity.PoiImage;
 import com.travelguide.service.MediaService;
+import com.travelguide.service.StorageService;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
@@ -18,9 +19,11 @@ import java.nio.file.Path;
 public class MediaController {
 
     private final MediaService media;
+    private final StorageService storage;
 
-    public MediaController(MediaService media) {
+    public MediaController(MediaService media, StorageService storage) {
         this.media = media;
+        this.storage = storage;
     }
 
     @GetMapping("/audio/{id}")
@@ -54,6 +57,30 @@ public class MediaController {
             contentType = "image/jpeg";
         }
         return fileResponse(path, contentType, image.getFileName());
+    }
+
+    @GetMapping("/audio/snapshot/{fileName}")
+    public ResponseEntity<Resource> snapshotAudio(@PathVariable String fileName) {
+        return snapshotFile(storage.audioDirectory().resolve("snapshots"), fileName, "audio/mpeg");
+    }
+
+    @GetMapping("/images/snapshot/{fileName}")
+    public ResponseEntity<Resource> snapshotImage(@PathVariable String fileName) {
+        return snapshotFile(storage.imageDirectory().resolve("snapshots"), fileName, "image/jpeg");
+    }
+
+    private ResponseEntity<Resource> snapshotFile(Path directory, String fileName, String fallbackType) {
+        Path path = directory.resolve(fileName).normalize();
+        if (!path.startsWith(directory) || !Files.exists(path)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Snapshot file missing");
+        }
+        String contentType;
+        try {
+            contentType = Files.probeContentType(path);
+        } catch (java.io.IOException ex) {
+            contentType = null;
+        }
+        return fileResponse(path, contentType == null ? fallbackType : contentType, fileName);
     }
 
     private Path resolvePath(String filePath, String subfolder) {

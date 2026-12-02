@@ -145,7 +145,7 @@ export default function CmsTourPlannerPage() {
     }
   }, [selectedTour?.id]);
 
-  const poiOptions = pois.map(cmsPoiToPoi);
+  const poiOptions = pois.filter((poi) => poi.status !== 'ARCHIVED').map(cmsPoiToPoi);
 
   // Filtered tours
   const filteredTours = tours.filter((t) => {

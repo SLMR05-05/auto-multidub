@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Volume2, Upload, Play, Pause, Sparkles, FileAudio, CheckCircle } from 'lucide-react';
-import { listCmsPois, getCmsPoiEditor, uploadPoiAudio, type CmsPoi, type CmsPoiAudio } from '@/services/cmsPois';
-import { listCmsLanguages } from '@/services/cmsLanguages';
+import { listCmsPois, getCmsPoiEditor, uploadPoiAudio, deletePoiAudio, type CmsPoi, type CmsPoiAudio } from '@/services/cmsPois';
+import { listPublicLanguages } from '@/services/cmsLanguages';
 import { apiUrl } from '@/services/api';
 import { mediaFileError } from '@/utils/poiEditor';
 import LocalMediaPreview from '@/components/cms/LocalMediaPreview';
@@ -32,10 +32,11 @@ export default function CmsAudioPage() {
   const [uploadError, setUploadError] = useState('');
   const [uploadNotice, setUploadNotice] = useState('');
   const [uploadedAudio, setUploadedAudio] = useState<CmsPoiAudio | null>(null);
+  const [poiAudios, setPoiAudios] = useState<CmsPoiAudio[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
-    listCmsLanguages(controller.signal).then(setLanguages).catch(() => {
+    listPublicLanguages(controller.signal).then(setLanguages).catch(() => {
       if (!controller.signal.aborted) setUploadError('Không tải được danh sách ngôn ngữ.');
     });
     return () => controller.abort();
@@ -43,9 +44,12 @@ export default function CmsAudioPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setUploadFile(null); setUploadedAudio(null); setUploadNotice(''); setUploadError('');
+    setUploadFile(null); setUploadedAudio(null); setPoiAudios([]); setUploadNotice(''); setUploadError('');
     if (uploadPoiId) getCmsPoiEditor(Number(uploadPoiId), controller.signal).then((data) => {
-      if (!controller.signal.aborted) setUploadedAudio(data.audios.find((audio) => audio.languageCode === uploadLanguage) ?? null);
+      if (!controller.signal.aborted) {
+        setPoiAudios(data.audios);
+        setUploadedAudio(data.audios.find((audio) => audio.languageCode === uploadLanguage) ?? null);
+      }
     }).catch((failure) => {
       if (!controller.signal.aborted) setUploadError(failure instanceof Error ? failure.message : 'Không tải được audio.');
     });
@@ -63,7 +67,9 @@ export default function CmsAudioPage() {
     if (!uploadFile || !uploadPoiId || uploadPending) return;
     setUploadPending(true); setUploadError(''); setUploadNotice('');
     try {
-      setUploadedAudio(await uploadPoiAudio(Number(uploadPoiId), uploadLanguage, uploadFile));
+      const audio = await uploadPoiAudio(Number(uploadPoiId), uploadLanguage, uploadFile);
+      setUploadedAudio(audio);
+      setPoiAudios((current) => [...current.filter((item) => item.languageCode !== audio.languageCode), audio]);
       setUploadFile(null);
       setUploadNotice('Đã tải audio và gắn vào POI thành công.');
     } catch (failure) {
@@ -260,6 +266,34 @@ export default function CmsAudioPage() {
                 onChange={(e) => { chooseUpload(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
             {uploadFile && <div><p className="text-sm">{uploadFile.name}</p><LocalMediaPreview file={uploadFile} kind="audio" /></div>}
+            {poiAudios.length > 0 && (
+              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <p className="text-xs font-semibold text-slate-600">Audio hiện có của POI</p>
+                {poiAudios.map((audio) => (
+                  <div key={audio.languageCode} className="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-1.5 text-xs">
+                    <span className="font-mono font-bold uppercase text-slate-700">{audio.languageCode}</span>
+                    <span className="min-w-0 flex-1 truncate text-slate-500">{audio.fileName}</span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!window.confirm(`Xóa audio ${audio.languageCode}?`)) return;
+                        try {
+                          await deletePoiAudio(Number(uploadPoiId), audio.languageCode);
+                          setPoiAudios((current) => current.filter((item) => item.languageCode !== audio.languageCode));
+                          if (uploadedAudio?.languageCode === audio.languageCode) setUploadedAudio(null);
+                          setUploadNotice(`Đã xóa audio ${audio.languageCode}.`);
+                        } catch (failure) {
+                          setUploadError(failure instanceof Error ? failure.message : 'Không xóa được audio.');
+                        }
+                      }}
+                      className="rounded border border-rose-200 px-2 py-0.5 font-semibold text-rose-600 hover:bg-rose-50"
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             {uploadedAudio && <div className="space-y-1">
               <p className="text-sm">{uploadedAudio.fileName} · {uploadedAudio.durationSeconds}s</p>
               <audio key={uploadedAudio.checksumSha256} src={apiUrl(uploadedAudio.streamUrl)} controls className="w-full" />
@@ -312,8 +346,9 @@ export default function CmsAudioPage() {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Nội dung kịch bản văn bản</label>
+              <label htmlFor="tts-script" className="text-xs font-semibold text-slate-700 block mb-1">Nội dung kịch bản văn bản</label>
               <textarea
+                id="tts-script"
                 rows={4}
                 value={ttsText}
                 onChange={(e) => setTtsDrafts({ ...ttsDrafts, [ttsLang]: e.target.value })}

@@ -32,6 +32,19 @@ public class AdminTranslationController {
                 .body(body);
     }
 
+    @GetMapping("/export.xlsx")
+    public ResponseEntity<byte[]> exportXlsx() {
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"translations.xlsx\"")
+                .body(csv.exportXlsx());
+    }
+
+    @PostMapping(value = "/import.xlsx", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ImportResult importXlsx(@RequestParam("file") MultipartFile file) {
+        return csv.importXlsx(file);
+    }
+
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ImportResult importCsv(@RequestParam("file") MultipartFile file) {
         return csv.importCsv(file);

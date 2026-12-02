@@ -153,6 +153,8 @@ export default function TourEditModal({
     }
   }, [formData.pois, activePoiId]);
 
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+
   if (!isOpen) return null;
 
   const movePoi = (index: number, direction: 'UP' | 'DOWN') => {
@@ -171,8 +173,6 @@ export default function TourEditModal({
 
     setFormData({ ...formData, pois: reordered });
   };
-
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   const handleDragEnd = (event: any) => {
     const { active, over } = event;
@@ -228,6 +228,8 @@ export default function TourEditModal({
       code: formData.code.trim(),
       name: formData.name.trim(),
       description: formData.description.trim(),
+      estimatedMinutes: formData.estimatedMinutes,
+      coverImageUrl: formData.coverImageUrl.trim() || null,
     };
     const poiIds = formData.pois.map((item) => item.poi.id);
 

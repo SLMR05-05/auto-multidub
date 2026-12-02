@@ -11,7 +11,7 @@ interface LanguageState {
 }
 
 export const useLanguageStore = create<LanguageState>((set, get) => ({
-  currentLang: (typeof window !== 'undefined' && localStorage.getItem('seminar.visitor.lang')) || 'vi',
+  currentLang: 'vi',
   languages: [],
   loadLanguages: async () => {
     try {
@@ -39,7 +39,3 @@ export const useLanguageStore = create<LanguageState>((set, get) => ({
     return get().languages.filter((l) => l.isActive);
   },
 }));
-
-if (typeof window !== 'undefined') {
-  void useLanguageStore.getState().loadLanguages();
-}

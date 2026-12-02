@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { listCmsPois, type CmsPoi } from '@/services/cmsPois';
-import { listCmsWards, listCmsBusStops, createCmsBusStop, updateCmsBusStop, deleteCmsBusStop, type BusStopInput } from '@/services/cmsGeography';
+import { listCmsWards, listCmsBusStops, createCmsBusStop, updateCmsBusStop, deleteCmsBusStop, createCmsWard, updateCmsWard, deleteCmsWard, type BusStopInput } from '@/services/cmsGeography';
 import { BusStop, Ward } from '@/types';
 import {
   Bus,
@@ -51,6 +51,10 @@ export default function CmsBusStopsPage() {
   });
 
   const [notification, setNotification] = useState<string | null>(null);
+  const [wardModalOpen, setWardModalOpen] = useState(false);
+  const [editingWard, setEditingWard] = useState<{ id: number; code: string; name: string; district: string } | null>(null);
+  const [wardForm, setWardForm] = useState({ code: '', name: '', district: '' });
+  const [wardSaving, setWardSaving] = useState(false);
 
   const showNotice = (msg: string) => {
     setNotification(msg);
@@ -166,6 +170,42 @@ export default function CmsBusStopsPage() {
     }
   };
 
+  async function saveWard(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!wardForm.code.trim() || !wardForm.name.trim() || wardSaving) return;
+    setWardSaving(true);
+    setError('');
+    try {
+      if (editingWard) {
+        await updateCmsWard(editingWard.id, wardForm);
+        showNotice(`Đã cập nhật phường "${wardForm.name}".`);
+      } else {
+        await createCmsWard(wardForm);
+        showNotice(`Đã thêm phường "${wardForm.name}".`);
+      }
+      setWardModalOpen(false);
+      setEditingWard(null);
+      setWardForm({ code: '', name: '', district: '' });
+      await loadData();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Không lưu được phường.');
+    } finally {
+      setWardSaving(false);
+    }
+  }
+
+  async function removeWard(ward: Ward) {
+    if (!confirm(`Xóa phường "${ward.name}"? Chỉ xóa được khi không còn POI/trạm trực thuộc.`)) return;
+    setError('');
+    try {
+      await deleteCmsWard(ward.id);
+      showNotice(`Đã xóa phường "${ward.name}".`);
+      await loadData();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Không xóa được phường.');
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
@@ -179,13 +219,22 @@ export default function CmsBusStopsPage() {
             Đăng ký và quản lý các trạm đón trả khách du lịch, tọa độ GPS và liên kết với các điểm POI 
           </p>
         </div>
-        <button
-          onClick={openCreateModal}
-          className="flex items-center gap-1.5 px-4 py-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg shadow-sm transition"
-        >
-          <Plus className="w-4 h-4" />
-          Thêm Trạm Xe Buýt Mới
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => { setEditingWard(null); setWardForm({ code: '', name: '', district: '' }); setWardModalOpen(true); }}
+            className="flex items-center gap-1.5 rounded-lg border border-emerald-300 px-4 py-2 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
+          >
+            <Building2 className="w-4 h-4" />
+            Thêm Phường
+          </button>
+          <button
+            onClick={openCreateModal}
+            className="flex items-center gap-1.5 px-4 py-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg shadow-sm transition"
+          >
+            <Plus className="w-4 h-4" />
+            Thêm Trạm Xe Buýt Mới
+          </button>
+        </div>
       </div>
 
       {notification && (
@@ -226,9 +275,32 @@ export default function CmsBusStopsPage() {
                       <p className="text-xs text-slate-500">{ward.district}</p>
                     </div>
                   </div>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                    {count} trạm
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                      {count} trạm
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Sửa phường ${ward.name}`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setEditingWard({ id: ward.id, code: ward.code ?? '', name: ward.name, district: ward.district });
+                        setWardForm({ code: ward.code ?? '', name: ward.name, district: ward.district });
+                        setWardModalOpen(true);
+                      }}
+                      className="rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-emerald-700"
+                    >
+                      <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Xóa phường ${ward.name}`}
+                      onClick={(event) => { event.stopPropagation(); void removeWard(ward); }}
+                      className="rounded p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
                 <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
                   <span>Điểm di tích (POI): <strong className="text-emerald-700">{poiCount}</strong></span>
@@ -471,6 +543,60 @@ export default function CmsBusStopsPage() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Modal: Create / Edit Ward */}
+      {wardModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+          <form onSubmit={(event) => void saveWard(event)} className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+                <Building2 className="h-5 w-5 text-emerald-600" />
+                {editingWard ? 'Chỉnh sửa Phường' : 'Thêm Phường'}
+              </h2>
+              <button type="button" onClick={() => setWardModalOpen(false)} aria-label="Đóng" className="rounded p-1 text-slate-400 hover:text-slate-600">
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+            <label className="block text-xs font-semibold text-slate-600">
+              Mã phường
+              <input
+                required
+                value={wardForm.code}
+                onChange={(event) => setWardForm((current) => ({ ...current, code: event.target.value }))}
+                placeholder="VD: khanh-hoi"
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm focus:ring-2 focus:ring-emerald-500"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-slate-600">
+              Tên phường
+              <input
+                required
+                value={wardForm.name}
+                onChange={(event) => setWardForm((current) => ({ ...current, name: event.target.value }))}
+                placeholder="VD: Khánh Hội"
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-slate-600">
+              Quận
+              <input
+                value={wardForm.district}
+                onChange={(event) => setWardForm((current) => ({ ...current, district: event.target.value }))}
+                placeholder="VD: Quận 4"
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500"
+              />
+            </label>
+            <div className="flex justify-end gap-3 border-t border-slate-100 pt-3">
+              <button type="button" onClick={() => setWardModalOpen(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                Hủy
+              </button>
+              <button type="submit" disabled={wardSaving} className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-5 py-2 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50">
+                <Save className="h-4 w-4" aria-hidden="true" /> {wardSaving ? 'Đang lưu…' : 'Lưu phường'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

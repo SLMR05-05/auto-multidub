@@ -453,7 +453,7 @@ export default function TourOsmMap({
             onClick={() => setActiveLayerType('dark')}
             className={`px-2 py-1 rounded-lg text-[11px] font-medium transition ${
               activeLayerType === 'dark'
-                ? 'bg-slate-800 text-indigo-300 font-bold shadow-xs border border-slate-700'
+                ? 'bg-slate-800 text-emerald-300 font-bold shadow-xs border border-slate-700'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
             title="Bản đồ ban đêm CartoDB Dark"

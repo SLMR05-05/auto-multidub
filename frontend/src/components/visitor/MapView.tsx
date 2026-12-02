@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { Poi } from '@/types';
 import { usePlayerStore } from '@/stores/playerStore';
+import { useSettingsStore, GpsMode } from '@/stores/settingsStore';
 import { GeofenceEngine, GeofenceEvent } from '@/utils/geofenceEngine';
 import type { VisitorLeafletMapProps } from './VisitorLeafletMap';
 
@@ -28,8 +29,22 @@ interface MapViewProps {
   onPlayPoi: (poi: Poi) => void;
 }
 
+function gpsWatchOptions(mode: GpsMode): PositionOptions {
+  switch (mode) {
+    case 'SAVER':
+      return { enableHighAccuracy: false, maximumAge: 15000, timeout: 20000 };
+    case 'ACCURATE':
+      return { enableHighAccuracy: true, maximumAge: 2000, timeout: 5000 };
+    default:
+      return { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 };
+  }
+}
+
 export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: MapViewProps) {
-  const { playPoi, autoPlayEnabled, isPlaying, isCooldown } = usePlayerStore();
+  const { playPoi, isCooldown } = usePlayerStore();
+  const autoPlayEnabled = useSettingsStore((s) => s.autoPlay);
+  const radiusMultiplier = useSettingsStore((s) => s.radiusMultiplier);
+  const gpsMode = useSettingsStore((s) => s.gpsMode);
 
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number; accuracy?: number } | null>(null);
   const [gpsStatus, setGpsStatus] = useState<'INITIALIZING' | 'ACTIVE' | 'DENIED' | 'UNAVAILABLE' | 'TIMEOUT'>('INITIALIZING');
@@ -40,14 +55,18 @@ export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: M
   // References for Geofencing Engine and GPS Watcher
   const engineRef = useRef<GeofenceEngine | null>(null);
   const watchIdRef = useRef<number | null>(null);
-  const isPlayingRef = useRef(isPlaying);
-  isPlayingRef.current = isPlaying;
 
   const autoPlayRef = useRef(autoPlayEnabled);
   autoPlayRef.current = autoPlayEnabled;
 
   const poisRef = useRef(pois);
   poisRef.current = pois;
+
+  // POIs with the user's radius multiplier applied (geofence + map circles).
+  const scaledPois = useMemo(
+    () => pois.map((p) => ({ ...p, radiusMeters: (p.radiusMeters || 50) * radiusMultiplier })),
+    [pois, radiusMultiplier],
+  );
 
   // Initialize Geofencing Engine
   useEffect(() => {
@@ -67,7 +86,7 @@ export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: M
   // Update Engine targets whenever published POIs change
   useEffect(() => {
     if (!engineRef.current) return;
-    const publishedPois = pois.filter((p) => p.status !== 'ARCHIVED' && !p.isDeleted);
+    const publishedPois = scaledPois.filter((p) => p.status !== 'ARCHIVED' && !p.isDeleted);
     engineRef.current.setTargets(
       publishedPois.map((p) => ({
         id: p.id,
@@ -78,7 +97,7 @@ export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: M
         priority: p.priority ?? 3,
       }))
     );
-  }, [pois]);
+  }, [scaledPois]);
 
   // Audio Context Unlocker on explicit user gesture
   const handleUnlockAudio = useCallback(() => {
@@ -109,38 +128,27 @@ export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: M
       const enterEvents = events.filter((e) => e.type === 'ENTER');
       if (enterEvents.length === 0) return;
 
-      // Filter out POIs currently on cooldown
-      const eligibleEvents = enterEvents.filter((e) => !isCooldown(e.target.id));
-      if (eligibleEvents.length === 0) return;
-
       // Sort: 1st by priority descending (5 down to 1), 2nd by distance ascending
-      eligibleEvents.sort((a, b) => {
+      enterEvents.sort((a, b) => {
         if (b.target.priority !== a.target.priority) {
           return b.target.priority - a.target.priority;
         }
         return a.distance - b.distance;
       });
 
-      const selectedEvent = eligibleEvents[0];
-      const targetPoi = poisRef.current.find((p) => p.id === selectedEvent.target.id);
+      // First eligible POI wins; playPoi enqueues (no interrupt) if audio is busy.
+      for (const selectedEvent of enterEvents) {
+        const targetPoi = poisRef.current.find((p) => p.id === selectedEvent.target.id);
+        if (!targetPoi || isCooldown(targetPoi)) continue;
 
-      if (!targetPoi) return;
-
-      // Do not disrupt audio if another POI is actively playing
-      if (isPlayingRef.current) {
-        console.log(
-          `[Geofence] POI ${targetPoi.name} entered, but audio is currently playing. Skipping disruption.`
-        );
+        try {
+          playPoi(targetPoi, false, 'GPS');
+          setToastMessage(`Đã vào vùng: ${targetPoi.name}. Đang tự động thuyết minh…`);
+          setTimeout(() => setToastMessage(null), 4000);
+        } catch (err) {
+          console.warn('[Geofence] Failed to auto-play audio:', err);
+        }
         return;
-      }
-
-      // Trigger automatic audio narration
-      try {
-        playPoi(targetPoi, false, 'GPS');
-        setToastMessage(`Đã vào vùng: ${targetPoi.name}. Đang tự động thuyết minh…`);
-        setTimeout(() => setToastMessage(null), 4000);
-      } catch (err) {
-        console.warn('[Geofence] Failed to auto-play audio:', err);
       }
     },
     [isCooldown, playPoi]
@@ -192,11 +200,7 @@ export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: M
       }
     };
 
-    const watchId = navigator.geolocation.watchPosition(handleSuccess, handleError, {
-      enableHighAccuracy: true,
-      maximumAge: 5000,
-      timeout: 10000,
-    });
+    const watchId = navigator.geolocation.watchPosition(handleSuccess, handleError, gpsWatchOptions(gpsMode));
 
     watchIdRef.current = watchId;
 
@@ -206,7 +210,7 @@ export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: M
         watchIdRef.current = null;
       }
     };
-  }, []);
+  }, [gpsMode]);
 
   const handleRecenter = useCallback(() => {
     // If permission was previously denied or unavailable, attempt re-query
@@ -230,7 +234,7 @@ export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: M
   return (
     <div className="relative w-full h-full">
       <VisitorLeafletMap
-        pois={pois}
+        pois={scaledPois}
         selectedPoi={selectedPoi}
         onSelectPoi={onSelectPoi}
         onPlayPoi={onPlayPoi}

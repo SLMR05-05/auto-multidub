@@ -12,7 +12,9 @@ public class TourDtos {
     public record TourRequest(
             @Size(max = 120) String code,
             @NotBlank @Size(max = 250) String name,
-            String description
+            String description,
+            Integer estimatedMinutes,
+            @Size(max = 700) String coverImageUrl
     ) {
     }
 
@@ -32,6 +34,8 @@ public class TourDtos {
             String code,
             String name,
             String description,
+            Integer estimatedMinutes,
+            String coverImageUrl,
             String status,
             long version,
             List<TourPoiItem> pois,

@@ -48,7 +48,8 @@ public class CmsUserService {
         }
         Response before = toResponse(user);
         user.setActive(active);
-        if (!active) user.setLockedUntil(null);
+        user.setLockedUntil(null);
+        if (active) user.setFailedLoginAttempts(0);
         user = users.save(user);
         audit.record("SET_ACTIVE", "CMS_USER", id, before, toResponse(user));
         return toResponse(user);

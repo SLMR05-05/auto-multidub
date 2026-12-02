@@ -38,6 +38,6 @@ export const useSettingsStore = create<SettingsState>()(
       setAnalyticsConsent: (v) => set({ analyticsConsent: v }),
       setLanguage: (v) => set({ language: v }),
     }),
-    { name: 'seminar.visitor.settings' },
+    { name: 'seminar.visitor.settings', skipHydration: true },
   ),
 );

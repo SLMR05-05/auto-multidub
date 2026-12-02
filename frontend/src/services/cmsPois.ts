@@ -23,6 +23,7 @@ export interface CmsPoi extends PoiInput {
   id: number;
   status: PoiStatus;
   version: number;
+  pendingChanges?: boolean;
   wardName: string | null;
   busStopName: string | null;
 }

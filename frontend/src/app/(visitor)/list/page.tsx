@@ -15,6 +15,7 @@ import {
   Compass,
   ArrowUpDown,
   Sparkles,
+  Landmark,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePlayerStore } from '@/stores/playerStore';
@@ -95,11 +96,11 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
 
           {/* Stats pills on desktop */}
           <div className="hidden md:flex items-center gap-3 text-xs text-slate-600">
-            <span className="bg-white px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-xs font-medium">
-              📍 <strong className="text-slate-900">{pois.length}</strong> Điểm di tích
+            <span className="bg-white px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-xs font-medium flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" /> <strong className="text-slate-900">{pois.length}</strong> Điểm di tích
             </span>
-            <span className="bg-white px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-xs font-medium">
-              🏛️ <strong className="text-slate-900">{wards.length}</strong> Phường thí điểm
+            <span className="bg-white px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-xs font-medium flex items-center gap-1.5">
+              <Landmark className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" /> <strong className="text-slate-900">{wards.length}</strong> Phường thí điểm
             </span>
           </div>
         </div>
@@ -109,9 +110,13 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
           <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
             {/* Search Input */}
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <label htmlFor="list-search" className="sr-only">Tìm kiếm theo tên di tích, địa danh, lịch sử</label>
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
+                id="list-search"
                 type="text"
+                name="search"
+                autoComplete="off"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm kiếm theo tên di tích, địa danh, lịch sử..."
@@ -175,8 +180,8 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
 
           {tours.length > 0 && (
             <div className="flex items-center gap-2 border-t border-slate-100 pt-2">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider shrink-0">Tuyến tour:</span>
-              <select value={selectedTour} onChange={(e) => setSelectedTour(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
+              <label htmlFor="list-tour-select" className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider shrink-0">Tuyến tour:</label>
+              <select id="list-tour-select" name="tour" value={selectedTour} onChange={(e) => setSelectedTour(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
                 className="rounded-xl border border-slate-200 px-2 py-1.5 text-xs text-slate-700">
                 <option value="ALL">Tất cả tuyến</option>
                 {tours.map((tour) => (
@@ -207,6 +212,9 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                     <img
                       src={mainImage}
                       alt={poi.name}
+                      width="300"
+                      height="225"
+                      loading="lazy"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   </Link>
@@ -216,14 +224,14 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
 
                   {/* Distance badge */}
                   <span className="absolute bottom-1.5 right-1.5 md:bottom-2.5 md:left-2.5 md:right-auto bg-slate-950/75 backdrop-blur-xs text-white text-[10px] font-semibold px-2 py-0.5 rounded-md shadow-xs">
-                    {distance == null ? 'Bật GPS để xem khoảng cách' : `Cách ${formatDistance(distance)}`}
+                    {distance == null ? 'Bật GPS' : `Cách ${formatDistance(distance)}`}
                   </span>
 
                   {/* Favorite button on desktop card */}
                   <button
                     onClick={() => toggleFavorite(poi.id)}
                     className="hidden md:flex absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 backdrop-blur-xs items-center justify-center text-slate-700 hover:text-rose-500 shadow-sm transition-colors"
-                    title={isFav ? 'Bỏ yêu thích' : 'Lưu vào yêu thích'}
+                    aria-label={isFav ? 'Bỏ yêu thích' : 'Lưu vào yêu thích'}
                   >
                     <Heart className={`w-4 h-4 ${isFav ? 'fill-rose-500 text-rose-500' : ''}`} />
                   </button>
@@ -235,7 +243,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                     {/* Tags */}
                     <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
-                        {poi.ward?.name}
+                        {poi.ward?.name ?? 'Quận 4'}
                       </span>
                       {poi.busStop && (
                         <span className="text-[10px] text-slate-500 truncate">
@@ -269,6 +277,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                       <button
                         onClick={() => toggleFavorite(poi.id)}
                         className="md:hidden p-1.5 text-slate-400 hover:text-rose-500"
+                        aria-label={isFav ? 'Bỏ yêu thích' : 'Lưu vào yêu thích'}
                       >
                         <Heart className={`w-4 h-4 ${isFav ? 'fill-rose-500 text-rose-500' : ''}`} />
                       </button>
@@ -284,7 +293,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                       <Link
                         href={`/poi/${poi.id}`}
                         className="hidden md:flex items-center justify-center p-1.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
-                        title="Xem chi tiết"
+                        aria-label="Xem chi tiết"
                       >
                         <ChevronRight className="w-4 h-4" />
                       </Link>

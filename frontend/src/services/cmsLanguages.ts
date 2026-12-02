@@ -18,7 +18,7 @@ interface BackendLanguage {
   nativeName: string;
   localeTts: string;
   active: boolean;
-  isDefault: boolean;
+  default: boolean;
   orderIndex: number;
 }
 
@@ -30,7 +30,7 @@ function adapt(item: BackendLanguage): Language {
     nativeName: item.nativeName,
     localeTts: item.localeTts,
     isActive: item.active,
-    isDefault: item.isDefault,
+    isDefault: item.default,
     orderIndex: item.orderIndex,
   };
 }

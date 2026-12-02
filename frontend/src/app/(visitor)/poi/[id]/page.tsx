@@ -95,6 +95,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
         <Link
           href="/"
           className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 hover:bg-slate-200 transition-colors"
+          aria-label="Về bản đồ"
         >
           <ArrowLeft className="w-5 h-5" />
         </Link>
@@ -105,6 +106,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
           <button
             onClick={() => toggleFavorite(poi.id)}
             className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 hover:text-rose-500 transition-colors"
+            aria-label={isFav ? 'Bỏ yêu thích' : 'Yêu thích'}
           >
             <Heart className={`w-4 h-4 ${isFav ? 'fill-rose-500 text-rose-500' : ''}`} />
           </button>
@@ -115,6 +117,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
               }
             }}
             className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 hover:bg-slate-200 transition-colors"
+            aria-label="Chia sẻ điểm này"
           >
             <Share2 className="w-4 h-4" />
           </button>
@@ -141,6 +144,9 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                 <img
                   src={images[activeImageIdx]?.imageUrl || images[0].imageUrl}
                   alt={poi.name}
+                  width="800"
+                  height="600"
+                  loading="eager"
                   className="w-full h-full object-cover transition-all duration-300"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent"></div>
@@ -167,7 +173,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                         activeImageIdx === idx ? 'border-emerald-400 scale-105' : 'border-transparent opacity-70 hover:opacity-100'
                       }`}
                     >
-                      <img src={img.imageUrl} alt="" className="w-full h-full object-cover" />
+                      <img src={img.imageUrl} alt={idx === activeImageIdx ? 'Ảnh hiện tại' : `Ảnh ${idx + 1}`} width="48" height="48" loading="lazy" className="w-full h-full object-cover" />
                     </button>
                   ))}
                 </div>
@@ -206,13 +212,13 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
             {/* Audio Player Card */}
             <div className="px-4 md:px-0">
               <div className="bg-white rounded-3xl p-5 md:p-6 shadow-xs border border-slate-200/80">
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-xs font-bold text-slate-700 uppercase flex items-center gap-2 tracking-wider">
-                    <Volume2 className="w-4 h-4 text-emerald-600" />
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-700 md:text-xs">
+                    <Volume2 className="w-4 h-4 shrink-0 text-emerald-600" aria-hidden="true" />
                     Trình phát thuyết minh âm thanh
                   </span>
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full">
+                    <span className="whitespace-nowrap rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 md:text-[11px]">
                       {poi.audios?.[0]?.isPrerecorded ? 'Audio thu âm HD' : 'Giọng đọc AI đa ngữ'}
                     </span>
                   </div>
@@ -265,6 +271,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                     <button
                       onClick={() => seek(Math.max(0, currentTime - 10))}
                       className="p-2 text-slate-600 hover:text-slate-900 active:scale-95 transition-transform"
+                      aria-label="Lùi 10 giây"
                       title="Lùi 10 giây"
                     >
                       <RotateCcw className="w-5 h-5" />
@@ -281,6 +288,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                         }
                       }}
                       className="w-14 h-14 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30 hover:bg-emerald-700 active:scale-95 transition-all"
+                      aria-label={isCurrentPlaying ? 'Tạm dừng phát âm thanh' : 'Phát âm thanh'}
                     >
                       {isCurrentPlaying ? (
                         <Pause className="w-7 h-7 fill-current" />
@@ -292,6 +300,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                     <button
                       onClick={() => seek(Math.min(duration, currentTime + 10))}
                       className="p-2 text-slate-600 hover:text-slate-900 active:scale-95 transition-transform"
+                      aria-label="Tới 10 giây"
                       title="Tới 10 giây"
                     >
                       <RotateCw className="w-5 h-5" />
@@ -299,7 +308,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                   </div>
 
                   {/* Placeholder for symmetry */}
-                  <div className="w-16"></div>
+                  <div className="w-16" aria-hidden="true" />
                 </div>
               </div>
             </div>
@@ -404,8 +413,12 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
               {/* Custom Ask AI Form */}
               <form onSubmit={handleCustomAskAI} className="pt-2">
                 <div className="relative">
+                  <label htmlFor="ask-ai-input" className="sr-only">Hỏi bất kỳ điều gì về điểm này</label>
                   <input
+                    id="ask-ai-input"
                     type="text"
+                    name="question"
+                    autoComplete="off"
                     value={customQuestion}
                     onChange={(e) => setCustomQuestion(e.target.value)}
                     placeholder="Hỏi bất kỳ điều gì về điểm này..."
@@ -414,6 +427,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                   <button
                     type="submit"
                     className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center transition-colors"
+                    aria-label="Gửi câu hỏi"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                   </button>
@@ -456,6 +470,9 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                     <img
                       src={item.images?.[0]?.imageUrl || 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=200&q=80'}
                       alt={item.name}
+                      width="48"
+                      height="48"
+                      loading="lazy"
                       className="w-12 h-12 rounded-xl object-cover shrink-0"
                     />
                     <div className="flex-1 min-w-0">

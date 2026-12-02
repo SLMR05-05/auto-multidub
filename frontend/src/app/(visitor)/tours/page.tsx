@@ -67,11 +67,20 @@ function ToursPageContent({ tours }: VisitorCatalog) {
                 <div>
                   {/* Banner Image */}
                   <div className="relative h-44 sm:h-48 bg-slate-900 overflow-hidden">
-                    <img
-                      src={tour.coverImageUrl}
-                      alt={tour.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
+                    {tour.coverImageUrl ? (
+                      <img
+                        src={tour.coverImageUrl}
+                        alt={tour.name}
+                        width={800}
+                        height={450}
+                        loading="lazy"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-emerald-700 via-slate-800 to-slate-950 flex items-center justify-center">
+                        <MapPin aria-hidden="true" className="w-10 h-10 text-emerald-300/70" />
+                      </div>
+                    )}
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-transparent"></div>
 
                     <div className="absolute top-3 left-3">
@@ -159,6 +168,17 @@ function ToursPageContent({ tours }: VisitorCatalog) {
             );
           })}
         </div>
+
+        {tours.length === 0 && (
+          <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center">
+            <Route className="mx-auto h-8 w-8 text-slate-400" />
+            <p className="mt-3 text-sm font-semibold text-slate-700">Chưa có tuyến tour nào được công bố.</p>
+            <p className="mt-1 text-xs text-slate-500">Khám phá bản đồ để nghe thuyết minh tại từng điểm tham quan.</p>
+            <Link href="/" className="mt-4 inline-flex items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700">
+              Mở bản đồ <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+        )}
       </div>
 
       {routeTour && (

@@ -21,6 +21,11 @@ public class Tour {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    private Integer estimatedMinutes;
+
+    @Column(length = 700)
+    private String coverImageUrl;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private TourStatus status = TourStatus.DRAFT;
@@ -46,6 +51,10 @@ public class Tour {
     public void setName(String name) { this.name = name; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public Integer getEstimatedMinutes() { return estimatedMinutes; }
+    public void setEstimatedMinutes(Integer estimatedMinutes) { this.estimatedMinutes = estimatedMinutes; }
+    public String getCoverImageUrl() { return coverImageUrl; }
+    public void setCoverImageUrl(String coverImageUrl) { this.coverImageUrl = coverImageUrl; }
     public TourStatus getStatus() { return status; }
     public void setStatus(TourStatus status) { this.status = status; }
     public long getVersion() { return version; }

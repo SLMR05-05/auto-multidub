@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Users, Shield, History, Plus, Lock, CheckCircle, Ban } from 'lucide-react';
 import { AppUser } from '@/types';
-import { listCmsUsers, createCmsUser, setCmsUserActive, resetCmsUserPassword } from '@/services/cmsUsers';
+import { listCmsUsers, createCmsUser, updateCmsUser, setCmsUserActive, resetCmsUserPassword } from '@/services/cmsUsers';
 import { listCmsAuditLogs, type AuditLogEntry } from '@/services/cmsAudit';
 
 export default function CmsUsersAuditPage() {
@@ -20,6 +20,13 @@ export default function CmsUsersAuditPage() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [createError, setCreateError] = useState('');
+  const [auditActor, setAuditActor] = useState('');
+  const [auditEntity, setAuditEntity] = useState('');
+  const [auditAction, setAuditAction] = useState('');
+  const [auditFrom, setAuditFrom] = useState('');
+  const [auditTo, setAuditTo] = useState('');
+  const [auditPage, setAuditPage] = useState(0);
+  const [auditTotalPages, setAuditTotalPages] = useState(0);
 
   async function load() {
     setLoading(true);
@@ -27,10 +34,19 @@ export default function CmsUsersAuditPage() {
     try {
       const [u, a] = await Promise.all([
         listCmsUsers({ search: search || undefined }),
-        listCmsAuditLogs({ page: 0, size: 30 }),
+        listCmsAuditLogs({
+          actor: auditActor || undefined,
+          entityType: auditEntity || undefined,
+          action: auditAction || undefined,
+          from: auditFrom || undefined,
+          to: auditTo || undefined,
+          page: auditPage,
+          size: 30,
+        }),
       ]);
       setUsers(u);
       setAuditLogs(a.content);
+      setAuditTotalPages(a.totalPages);
     } catch {
       setError('Không tải được dữ liệu từ Backend.');
     } finally {
@@ -38,7 +54,7 @@ export default function CmsUsersAuditPage() {
     }
   }
 
-  useEffect(() => { void load(); }, [search]);
+  useEffect(() => { void load(); }, [search, auditActor, auditEntity, auditAction, auditFrom, auditTo, auditPage]);
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -88,7 +104,7 @@ export default function CmsUsersAuditPage() {
                     <span
                       className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded ${
                         u.role === 'ADMIN'
-                          ? 'bg-purple-100 text-purple-700'
+                          ? 'bg-emerald-100 text-emerald-700'
                           : u.role === 'EDITOR'
                           ? 'bg-blue-100 text-blue-700'
                           : 'bg-amber-100 text-amber-700'
@@ -98,9 +114,38 @@ export default function CmsUsersAuditPage() {
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 mt-0.5">{u.email}</p>
+                  {(u.lockedUntil && new Date(u.lockedUntil).getTime() > Date.now()) && (
+                    <p className="mt-1 text-[10px] font-semibold text-rose-600">
+                      Khóa tạm đến {new Date(u.lockedUntil).toLocaleString()}
+                    </p>
+                  )}
+                  {(u.failedLoginAttempts ?? 0) > 0 && (
+                    <p className="text-[10px] text-amber-600">Sai đăng nhập: {u.failedLoginAttempts}</p>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <select
+                    aria-label={`Vai trò của ${u.email}`}
+                    value={u.role}
+                    onChange={async (e) => {
+                      const role = e.target.value as AppUser['role'];
+                      if (!window.confirm(`Đổi vai trò ${u.email} thành ${role}?`)) return;
+                      try {
+                        setError(''); setNotice('');
+                        await updateCmsUser(u.id, { fullName: u.fullName, role, active: u.isActive });
+                        setNotice(`Đã đổi vai trò ${u.email} thành ${role}`);
+                        await load();
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Không đổi được vai trò');
+                      }
+                    }}
+                    className="text-[11px] px-1.5 py-1 rounded border bg-white"
+                  >
+                    <option value="ADMIN">ADMIN</option>
+                    <option value="EDITOR">EDITOR</option>
+                    <option value="ANALYST">ANALYST</option>
+                  </select>
                   <button onClick={async () => { try { setError(''); setNotice(''); await setCmsUserActive(u.id, !u.isActive); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Lỗi'); } }}
                     className="text-[11px] px-2 py-1 rounded border">
                     {u.isActive ? 'Khóa' : 'Mở khóa'}
@@ -127,6 +172,31 @@ export default function CmsUsersAuditPage() {
             </span>
           </div>
 
+          <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <input
+              value={auditActor}
+              onChange={(event) => { setAuditActor(event.target.value); setAuditPage(0); }}
+              placeholder="Actor email"
+              className="rounded border px-2 py-1"
+            />
+            <input
+              value={auditEntity}
+              onChange={(event) => { setAuditEntity(event.target.value); setAuditPage(0); }}
+              placeholder="Entity (POI, TOUR...)"
+              className="rounded border px-2 py-1"
+            />
+            <input
+              value={auditAction}
+              onChange={(event) => { setAuditAction(event.target.value); setAuditPage(0); }}
+              placeholder="Hành động (PUBLISH...)"
+              className="rounded border px-2 py-1"
+            />
+            <div className="flex gap-1">
+              <input type="date" value={auditFrom} onChange={(event) => { setAuditFrom(event.target.value); setAuditPage(0); }} className="min-w-0 flex-1 rounded border px-1 py-1" aria-label="Audit từ ngày" />
+              <input type="date" value={auditTo} onChange={(event) => { setAuditTo(event.target.value); setAuditPage(0); }} className="min-w-0 flex-1 rounded border px-1 py-1" aria-label="Audit đến ngày" />
+            </div>
+          </div>
+
           <div className="space-y-2.5">
             {auditLogs.map((log) => (
               <div
@@ -134,7 +204,7 @@ export default function CmsUsersAuditPage() {
                 className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-800">{log.actor ?? 'system'}</span>
+                  <span className="font-bold text-slate-800">{log.actorEmail ?? 'system'}</span>
                   <span className="text-[10px] text-slate-400">{new Date(log.createdAt).toLocaleString()}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -143,8 +213,40 @@ export default function CmsUsersAuditPage() {
                   </span>
                   <span className="text-slate-600">{log.entityType}#{log.entityId}</span>
                 </div>
+                {(log.beforeData || log.afterData) && (
+                  <details className="mt-1">
+                    <summary className="cursor-pointer text-[10px] font-semibold text-slate-500">Xem thay đổi</summary>
+                    <div className="mt-1 space-y-1">
+                      {log.beforeData && (
+                        <pre className="max-h-24 overflow-auto rounded bg-white p-1.5 text-[9px] text-slate-600">{log.beforeData}</pre>
+                      )}
+                      {log.afterData && (
+                        <pre className="max-h-24 overflow-auto rounded bg-emerald-50 p-1.5 text-[9px] text-emerald-800">{log.afterData}</pre>
+                      )}
+                    </div>
+                  </details>
+                )}
               </div>
             ))}
+          </div>
+          <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+            <button
+              type="button"
+              disabled={auditPage === 0}
+              onClick={() => setAuditPage((page) => Math.max(0, page - 1))}
+              className="rounded border px-2 py-1 font-semibold disabled:opacity-40"
+            >
+              Trang trước
+            </button>
+            <span className="text-slate-500">Trang {auditPage + 1} / {Math.max(1, auditTotalPages)}</span>
+            <button
+              type="button"
+              disabled={auditPage + 1 >= auditTotalPages}
+              onClick={() => setAuditPage((page) => page + 1)}
+              className="rounded border px-2 py-1 font-semibold disabled:opacity-40"
+            >
+              Trang sau
+            </button>
           </div>
         </div>
       </div>
@@ -174,7 +276,6 @@ export default function CmsUsersAuditPage() {
               <option value="ADMIN">ADMIN</option>
               <option value="EDITOR">EDITOR</option>
               <option value="ANALYST">ANALYST</option>
-              <option value="USER">USER (du khách)</option>
             </select>
             {createError && <p role="alert" className="text-xs text-red-700">{createError}</p>}
             <div className="flex gap-2">

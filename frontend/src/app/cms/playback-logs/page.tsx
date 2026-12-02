@@ -3,10 +3,13 @@
 import { useEffect, useState } from 'react';
 import { listCmsPlaybackLogs, type PlaybackLogEntry } from '@/services/cmsPlayback';
 import { listCmsPois, type CmsPoi } from '@/services/cmsPois';
+import { listPublicLanguages } from '@/services/cmsLanguages';
+import type { Language } from '@/types';
 
 export default function CmsPlaybackLogsPage() {
   const [logs, setLogs] = useState<PlaybackLogEntry[]>([]);
   const [pois, setPois] = useState<CmsPoi[]>([]);
+  const [languages, setLanguages] = useState<Language[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [poiId, setPoiId] = useState<string>('');
@@ -19,6 +22,9 @@ export default function CmsPlaybackLogsPage() {
     const controller = new AbortController();
     listCmsPois(new URLSearchParams({ page: '0', size: '200' }), controller.signal)
       .then((d) => { if (!controller.signal.aborted) setPois(d.content); })
+      .catch(() => { /* ignore */ });
+    listPublicLanguages(controller.signal)
+      .then((items) => { if (!controller.signal.aborted) setLanguages(items); })
       .catch(() => { /* ignore */ });
     return () => controller.abort();
   }, []);
@@ -64,8 +70,7 @@ export default function CmsPlaybackLogsPage() {
         </select>
         <select value={languageCode} onChange={(e) => { setLanguageCode(e.target.value); setPage(0); }} className="rounded border px-2 py-1 text-sm">
           <option value="">Tất cả ngôn ngữ</option>
-          <option value="vi">vi</option>
-          <option value="en">en</option>
+          {languages.map((language) => <option key={language.code} value={language.code}>{language.code}</option>)}
         </select>
       </div>
       {error && <p className="text-sm text-red-700">{error}</p>}
@@ -87,7 +92,7 @@ export default function CmsPlaybackLogsPage() {
             {logs.map((l) => (
               <tr key={l.id} className="border-b">
                 <td className="p-2">{new Date(l.startTime).toLocaleString()}</td>
-                <td className="p-2">{l.poiId ?? '—'}</td>
+                <td className="p-2">{l.poiId ? (pois.find((p) => p.id === l.poiId)?.name ?? `#${l.poiId}`) : '—'}</td>
                 <td className="p-2">{l.triggerType}</td>
                 <td className="p-2">{l.audioMode}</td>
                 <td className="p-2">{l.languageCode}</td>

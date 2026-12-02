@@ -72,6 +72,8 @@ public class TourService {
         tour.setCode(uniqueCode(request.code(), request.name()));
         tour.setName(request.name().trim());
         tour.setDescription(request.description());
+        tour.setEstimatedMinutes(request.estimatedMinutes());
+        tour.setCoverImageUrl(request.coverImageUrl());
         tour.setStatus(TourStatus.DRAFT);
         tour = tours.save(tour);
         audit.record("CREATE", "TOUR", tour.getId(), null, toResponse(tour, true));
@@ -91,6 +93,8 @@ public class TourService {
         }
         tour.setName(request.name().trim());
         tour.setDescription(request.description());
+        tour.setEstimatedMinutes(request.estimatedMinutes());
+        tour.setCoverImageUrl(request.coverImageUrl());
         touchIfPublished(tour);
         tour = tours.save(tour);
         audit.record("UPDATE", "TOUR", id, before, toResponse(tour, true));
@@ -106,6 +110,10 @@ public class TourService {
         Poi poi = poiService.find(poiId);
         if (poi.getStatus() == PoiStatus.ARCHIVED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "POI đã lưu trữ.");
+        }
+        if (tour.getStatus() == TourStatus.PUBLISHED && poi.getStatus() != PoiStatus.PUBLISHED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Xuất bản POI trước khi thêm vào tour đã xuất bản.");
         }
         List<TourPoi> links = tourPois.findByTourIdOrderByOrderIndexAsc(tourId);
         if (links.stream().noneMatch(link -> link.getPoi().getId().equals(poiId))) {
@@ -134,6 +142,24 @@ public class TourService {
                 .collect(Collectors.toMap(Poi::getId, Function.identity()));
         if (found.size() != unique.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "One or more POIs do not exist");
+        }
+        List<String> archived = found.values().stream()
+                .filter(poi -> poi.getStatus() == PoiStatus.ARCHIVED)
+                .map(Poi::getCode)
+                .toList();
+        if (!archived.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Archived POIs cannot be added to a tour: " + String.join(", ", archived));
+        }
+        if (tour.getStatus() == TourStatus.PUBLISHED) {
+            List<String> unpublished = found.values().stream()
+                    .filter(poi -> poi.getStatus() != PoiStatus.PUBLISHED)
+                    .map(Poi::getCode)
+                    .toList();
+            if (!unpublished.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Publish all POIs first: " + String.join(", ", unpublished));
+            }
         }
         tourPois.deleteByTourId(tourId);
         tourPois.flush();
@@ -247,13 +273,18 @@ public class TourService {
                     Poi poi = link.getPoi();
                     List<com.travelguide.entity.PoiImage> poiImages =
                             imageMap.getOrDefault(poi.getId(), List.of());
-                    return new TourPoiItem(poi.getId(), poi.getCode(), poi.getName(),
-                            link.getOrderIndex(), poi.getLatitude(), poi.getLongitude(),
-                            poiService.coverUrl(poiImages));
+                    boolean publicView = !includeUnpublishedPois;
+                    return new TourPoiItem(poi.getId(), poi.getCode(),
+                            publicView ? poiService.publishedName(poi) : poi.getName(),
+                            link.getOrderIndex(),
+                            publicView ? poiService.publishedLatitude(poi) : poi.getLatitude(),
+                            publicView ? poiService.publishedLongitude(poi) : poi.getLongitude(),
+                            publicView ? poiService.publishedCover(poi, poiImages) : poiService.coverUrl(poiImages));
                 })
                 .toList();
 
         return new TourResponse(tour.getId(), tour.getCode(), tour.getName(), tour.getDescription(),
+                tour.getEstimatedMinutes(), tour.getCoverImageUrl(),
                 tour.getStatus().name(), tour.getVersion(), items,
                 tour.getCreatedAt(), tour.getUpdatedAt());
     }

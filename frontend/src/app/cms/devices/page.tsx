@@ -124,7 +124,7 @@ export default function CmsDevicesPage() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <Smartphone className="w-5 h-5 text-indigo-600" />
+            <Smartphone className="w-5 h-5 text-sky-600" />
             Quản lý Thiết bị Truy cập
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -150,15 +150,15 @@ export default function CmsDevicesPage() {
             setStatusFilter('ALL');
             setTypeFilter('ALL');
           }}
-          className={`cursor-pointer rounded-2xl border p-4 shadow-sm transition hover:border-purple-300 ${
+          className={`cursor-pointer rounded-2xl border p-4 shadow-sm transition hover:border-teal-300 ${
             statusFilter === 'ALL' && typeFilter === 'ALL'
-              ? 'border-purple-500 bg-purple-50/30 ring-2 ring-purple-500/20'
+              ? 'border-teal-500 bg-teal-50/30 ring-2 ring-teal-500/20'
               : 'border-slate-200/80 bg-white'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">Tổng thiết bị</span>
-            <div className="p-2 rounded-xl bg-purple-50 text-purple-600">
+            <div className="p-2 rounded-xl bg-teal-50 text-teal-600">
               <Smartphone className="w-4 h-4" />
             </div>
           </div>
@@ -215,19 +215,19 @@ export default function CmsDevicesPage() {
 
         <div
           onClick={() => setTypeFilter(typeFilter === 'APP' ? 'ALL' : 'APP')}
-          className={`cursor-pointer rounded-2xl border p-4 shadow-sm transition hover:border-indigo-300 ${
+          className={`cursor-pointer rounded-2xl border p-4 shadow-sm transition hover:border-sky-300 ${
             typeFilter === 'APP'
-              ? 'border-indigo-500 bg-indigo-50/30 ring-2 ring-indigo-500/20'
+              ? 'border-sky-500 bg-sky-50/30 ring-2 ring-sky-500/20'
               : 'border-slate-200/80 bg-white'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">Cài App / PWA</span>
-            <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+            <div className="p-2 rounded-xl bg-sky-50 text-sky-600">
               <Laptop className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-2xl font-bold text-indigo-600">
+          <p className="text-2xl font-bold text-sky-600">
             {data ? formatNumber.format(data.appDevices) : '—'}
           </p>
           <p className="text-[11px] text-slate-400 mt-1">Bấm để lọc App</p>
@@ -282,7 +282,7 @@ export default function CmsDevicesPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm theo Device ID, OS, ngôn ngữ..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent"
             />
           </div>
 
@@ -294,7 +294,7 @@ export default function CmsDevicesPage() {
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="text-xs rounded-xl border border-slate-200 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="text-xs rounded-xl border border-slate-200 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
             >
               <option value="ALL">Tất cả nền tảng</option>
               <option value="WEB">Web Browser</option>
@@ -308,7 +308,7 @@ export default function CmsDevicesPage() {
             <select
               value={osFilter}
               onChange={(e) => setOsFilter(e.target.value)}
-              className="text-xs rounded-xl border border-slate-200 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="text-xs rounded-xl border border-slate-200 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
             >
               <option value="ALL">Tất cả OS</option>
               <option value="ios">iOS (iPhone/iPad)</option>
@@ -344,7 +344,7 @@ export default function CmsDevicesPage() {
           </div>
         ) : !data || loading ? (
           <div className="p-12 text-center text-slate-500 text-sm flex items-center justify-center gap-2">
-            <div className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
+            <div className="h-4 w-4 animate-spin rounded-full border-2 border-sky-600 border-t-transparent" />
             Đang tải dữ liệu thiết bị…
           </div>
         ) : displayedItems.length === 0 ? (
@@ -418,7 +418,7 @@ export default function CmsDevicesPage() {
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium text-[11px] ${
                             isApp
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
-                              : 'bg-indigo-50 text-indigo-700 border border-indigo-200/60'
+                              : 'bg-sky-50 text-sky-700 border border-sky-200/60'
                           }`}
                         >
                           {isApp ? <Smartphone className="w-3 h-3" /> : <Globe className="w-3 h-3" />}
@@ -516,7 +516,7 @@ export default function CmsDevicesPage() {
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <Smartphone className="w-4 h-4 text-indigo-600" />
+                <Smartphone className="w-4 h-4 text-sky-600" />
                 Chi tiết Thiết bị Du khách
               </h3>
               <button

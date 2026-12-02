@@ -8,7 +8,8 @@ interface UserResponse {
 
 function adapt(response: UserResponse): AppUser {
   return { id: response.id, email: response.email, fullName: response.fullName,
-    role: response.role as Role, isActive: response.active };
+    role: response.role as Role, isActive: response.active,
+    failedLoginAttempts: response.failedLoginAttempts, lockedUntil: response.lockedUntil };
 }
 
 export function listCmsUsers(params?: { search?: string; role?: string; active?: boolean }, signal?: AbortSignal) {
@@ -29,6 +30,13 @@ export function createCmsUser(input: { email: string; password: string; fullName
 
 export function setCmsUserActive(id: number, active: boolean) {
   return requestCms<UserResponse>(`/users/${id}/${active ? 'unlock' : 'lock'}`, { method: 'PUT' }).then(adapt);
+}
+
+export function updateCmsUser(id: number, input: { fullName: string; role: Role; active: boolean }) {
+  return requestCms<UserResponse>(`/users/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  }).then(adapt);
 }
 
 export function resetCmsUserPassword(id: number, password: string) {

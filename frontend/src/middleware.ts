@@ -25,7 +25,7 @@ export function middleware(request: NextRequest) {
   if (hasSession) return NextResponse.next();
 
   const url = request.nextUrl.clone();
-  url.pathname = '/login';
+  url.pathname = pathname.startsWith('/cms') ? '/cms/login' : '/login';
   url.searchParams.set('callbackUrl', pathname);
   return NextResponse.redirect(url);
 }

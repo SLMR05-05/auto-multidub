@@ -2,12 +2,13 @@ import { requestCms } from './cms';
 
 export interface AuditLogEntry {
   id: number;
-  actor: string | null;
+  actorId: number | null;
+  actorEmail: string | null;
   action: string;
   entityType: string;
-  entityId: number | null;
-  beforeValue: string | null;
-  afterValue: string | null;
+  entityId: string | number | null;
+  beforeData: string | null;
+  afterData: string | null;
   createdAt: string;
 }
 

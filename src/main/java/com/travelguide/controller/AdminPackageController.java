@@ -47,6 +47,12 @@ public class AdminPackageController {
         return packages.retry(id);
     }
 
+    @DeleteMapping("/stale")
+    public MessageResponse pruneStale() {
+        int removed = packages.pruneStale();
+        return new MessageResponse("Đã dọn " + removed + " gói cũ");
+    }
+
     @DeleteMapping("/{id}")
     public MessageResponse delete(@PathVariable Long id) {
         packages.delete(id);

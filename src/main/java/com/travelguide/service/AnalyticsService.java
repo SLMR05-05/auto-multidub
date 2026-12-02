@@ -107,9 +107,12 @@ public class AnalyticsService {
         long totalDevices = deviceRepository == null ? 0L : deviceRepository.count();
         long qrScans = logs.stream().filter(log -> log.getTriggerType() == TriggerType.QR).count();
         long sessionCount = sessions.countByStartedAtBetween(range.fromTime(), range.toTime());
+        long completed = valid.stream().filter(PlaybackLog::isCompleted).count();
+        double completionRate = valid.isEmpty() ? 0.0 : completed / (double) valid.size();
 
         return new DashboardResponse(range.from(), range.to(), sessionCount,
-                logs.size(), valid.size(), qrScans, totalDevices, triggers, languages, platforms, osList);
+                logs.size(), valid.size(), completionRate, qrScans, totalDevices,
+                triggers, languages, platforms, osList);
     }
 
     @Transactional(readOnly = true)
@@ -230,8 +233,24 @@ public class AnalyticsService {
 
     @Transactional(readOnly = true)
     public TransitionResponse transitions(LocalDate from, LocalDate to) {
+        return transitions(from, to, null, null, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public TransitionResponse transitions(LocalDate from, LocalDate to, Integer hourFrom, Integer hourTo,
+                                          Integer dayOfWeek, Long tourId) {
         Range range = range(from, to);
-        List<PlaybackLog> valid = logs(range).stream().filter(PlaybackLog::isValidListen).toList();
+        Set<Long> tourPoiIds = tourId != null && tourPois != null
+                ? tourPois.findByTourIdOrderByOrderIndexAsc(tourId).stream()
+                        .map(tp -> tp.getPoi().getId()).collect(Collectors.toSet())
+                : null;
+        List<PlaybackLog> valid = logs(range).stream()
+                .filter(PlaybackLog::isValidListen)
+                .filter(log -> hourFrom == null || log.getStartTime().getHour() >= hourFrom)
+                .filter(log -> hourTo == null || log.getStartTime().getHour() <= hourTo)
+                .filter(log -> dayOfWeek == null || log.getStartTime().getDayOfWeek().getValue() == dayOfWeek)
+                .filter(log -> tourPoiIds == null || tourPoiIds.contains(log.getPoiId()))
+                .toList();
         Map<String, List<PlaybackLog>> byDevice = valid.stream()
                 .collect(Collectors.groupingBy(PlaybackLog::getDeviceId));
 
@@ -316,6 +335,19 @@ public class AnalyticsService {
                     .append(item.validListens()).append(',')
                     .append(item.avgListenedSeconds()).append(',')
                     .append(item.completionRate()).append('\n');
+        }
+        return csv.toString();
+    }
+
+    @Transactional(readOnly = true)
+    public String exportHeatmapCsv(LocalDate from, LocalDate to, Double cellSize, Integer minDevices,
+                                   Integer hourFrom, Integer hourTo, Integer dayOfWeek, Long tourId) {
+        HeatmapResponse heatmap = heatmap(from, to, cellSize, minDevices, hourFrom, hourTo, dayOfWeek, tourId);
+        StringBuilder csv = new StringBuilder();
+        csv.append("latitude,longitude,device_count,point_count\n");
+        for (HeatmapCell cell : heatmap.cells()) {
+            csv.append(cell.latitude()).append(',').append(cell.longitude()).append(',')
+                    .append(cell.deviceCount()).append(',').append(cell.pointCount()).append('\n');
         }
         return csv.toString();
     }

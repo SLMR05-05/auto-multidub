@@ -1,9 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getHeatmap } from '@/services/cmsAnalytics';
+import dynamic from 'next/dynamic';
+import { getHeatmap, exportHeatmapCsv } from '@/services/cmsAnalytics';
 import { listCmsTours } from '@/services/cmsTours';
 import type { Tour } from '@/types';
+
+const CmsHeatmapMap = dynamic(() => import('@/components/cms/CmsHeatmapMap'), {
+  ssr: false,
+  loading: () => <p className="h-[360px] rounded-xl bg-slate-100 p-4 text-sm text-slate-500">Đang tải bản đồ…</p>,
+});
 
 function localDate(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -55,14 +61,28 @@ export default function CmsHeatmap() {
 
   const data = result?.key === filterKey ? result.data : undefined;
   const cells = data?.[0].cells ?? [];
-  const maxCount = Math.max(1, ...cells.map((cell) => cell.deviceCount));
-  const minLat = Math.min(...cells.map((cell) => cell.latitude));
-  const maxLat = Math.max(...cells.map((cell) => cell.latitude));
-  const minLng = Math.min(...cells.map((cell) => cell.longitude));
-  const maxLng = Math.max(...cells.map((cell) => cell.longitude));
   return (
     <section className="space-y-4">
-      <h1 className="text-2xl font-bold">Bản đồ nhiệt và luồng di chuyển</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Bản đồ nhiệt và luồng di chuyển</h1>
+        <button
+          type="button"
+          onClick={() => {
+            const end = new Date();
+            const start = new Date(end);
+            start.setDate(end.getDate() - days + 1);
+            void exportHeatmapCsv(localDate(start), localDate(end), {
+              hourFrom: hourFrom === '' ? undefined : Number(hourFrom),
+              hourTo: hourTo === '' ? undefined : Number(hourTo),
+              dayOfWeek: dayOfWeek === '' ? undefined : Number(dayOfWeek),
+              tourId: tourId === '' ? undefined : Number(tourId),
+            }).catch(() => undefined);
+          }}
+          className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          Xuất CSV nhiệt
+        </button>
+      </div>
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <label className="block">Khoảng thời gian{' '}
           <select value={days} onChange={(event) => setDays(Number(event.target.value))} className="rounded border p-2">
@@ -101,19 +121,7 @@ export default function CmsHeatmap() {
           <div className="rounded-xl border bg-white p-4">
             <p className="mb-3 text-sm">Các ô có ít hơn {data[0].minDevices} thiết bị được ẩn.</p>
             {!cells.length ? <p>Chưa có dữ liệu đạt ngưỡng trong khoảng này.</p> : (
-              <svg viewBox="0 0 700 360" className="w-full rounded-lg bg-slate-100" role="img" aria-label="Phân bố ô nhiệt theo tọa độ">
-                {cells.map((cell) => {
-                  const strength = cell.deviceCount / maxCount;
-                  const x = maxLng === minLng ? 350 : 45 + 610 * (cell.longitude - minLng) / (maxLng - minLng);
-                  const y = maxLat === minLat ? 180 : 315 - 270 * (cell.latitude - minLat) / (maxLat - minLat);
-                  return (
-                    <circle key={`${cell.latitude}:${cell.longitude}`} cx={x} cy={y} r={10 + 22 * strength}
-                      fill="#ea580c" opacity={0.28 + 0.6 * strength}>
-                      <title>{cell.latitude}, {cell.longitude}: {cell.deviceCount} thiết bị</title>
-                    </circle>
-                  );
-                })}
-              </svg>
+              <CmsHeatmapMap cells={cells} minDevices={data[0].minDevices} />
             )}
           </div>
           <div className="space-y-2 rounded-xl border bg-white p-4">

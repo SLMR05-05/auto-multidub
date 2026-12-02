@@ -440,62 +440,62 @@ create index idx_favorite_user
 create index idx_favorite_poi 
    on user_favorites (poi_id);
 
-alter table if exists bus_stops 
+alter table bus_stops 
    add constraint FK455wjtu6u45imvonp4g7btvmn 
    foreign key (ward_id) 
    references wards;
 
-alter table if exists conversation_messages 
+alter table conversation_messages 
    add constraint FKprp1k2b526h35rwj0t0wmvx88 
    foreign key (session_id) 
    references conversation_sessions;
 
-alter table if exists conversation_sessions 
+alter table conversation_sessions 
    add constraint FK96s7xil2j7jhvxotywoqpgmc0 
    foreign key (current_poi_id) 
    references pois;
 
-alter table if exists poi_audios 
+alter table poi_audios 
    add constraint FK4o9u5d7lmoyrn13otiwmax3sd 
    foreign key (poi_id) 
    references pois;
 
-alter table if exists poi_images 
+alter table poi_images 
    add constraint FKsp7s4btbbwge8du0uw8phf2ol 
    foreign key (poi_id) 
    references pois;
 
-alter table if exists poi_translations 
+alter table poi_translations 
    add constraint FKcbu8d60rj4ll4t7gr2939r5tg 
    foreign key (poi_id) 
    references pois;
 
-alter table if exists pois 
+alter table pois 
    add constraint FK45twkywjskdv85wu3vib8de74 
    foreign key (bus_stop_id) 
    references bus_stops;
 
-alter table if exists pois 
+alter table pois 
    add constraint FKt3yyda4q2nc6hcd68vci1ysr5 
    foreign key (ward_id) 
    references wards;
 
-alter table if exists qr_codes 
+alter table qr_codes 
    add constraint FKhoubx0dd5g21ohj6wfja5cw3p 
    foreign key (bus_stop_id) 
    references bus_stops;
 
-alter table if exists qr_codes 
+alter table qr_codes 
    add constraint FK6sx7gcwsq8jrr6ppk9q9hsu44 
    foreign key (poi_id) 
    references pois;
 
-alter table if exists tour_pois 
+alter table tour_pois 
    add constraint FKqspoxr0kwf2ap2pomd57v98a5 
    foreign key (poi_id) 
    references pois;
 
-alter table if exists tour_pois 
+alter table tour_pois 
    add constraint FKrbijqkhht5kfrt5rtpakiaeb5 
    foreign key (tour_id) 
    references tours;

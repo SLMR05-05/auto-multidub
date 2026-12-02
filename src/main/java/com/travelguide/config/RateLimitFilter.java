@@ -58,7 +58,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private Bucket newBucket(String path) {
-        int capacity = path.startsWith("/api/v1/app/assistant") ? 20 : 10;
+        // Refresh happens on every hard reload; keep a separate, higher budget so normal
+        // browsing never turns into a forced logout. Login stays strict against brute force.
+        int capacity = path.startsWith("/api/v1/app/assistant") ? 20
+                : path.startsWith("/api/v1/auth/refresh") ? 60 : 10;
         Bandwidth limit = Bandwidth.classic(capacity, Refill.greedy(capacity, Duration.ofMinutes(1)));
         return Bucket.builder().addLimit(limit).build();
     }

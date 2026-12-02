@@ -6,7 +6,6 @@ import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
-import com.travelguide.entity.QrCode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -65,7 +64,7 @@ public class QrImageService {
     /**
      * Print-ready PNG with the station/POI caption below the QR (FR-CMS-16).
      */
-    public byte[] printPng(QrCode qr, String title, String subtitle) {
+    public byte[] printPng(String content, String code, String title, String subtitle) {
         int width = 900;
         int height = 1200;
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
@@ -77,7 +76,7 @@ public class QrImageService {
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
             int qrSize = 700;
-            BitMatrix matrix = matrix(qr.getCode(), qrSize);
+            BitMatrix matrix = matrix(content, qrSize);
             BufferedImage qrImage = MatrixToImageWriter.toBufferedImage(matrix);
             g.drawImage(qrImage, (width - qrSize) / 2, 90, qrSize, qrSize, null);
 
@@ -88,7 +87,7 @@ public class QrImageService {
             g.setFont(new Font("SansSerif", Font.PLAIN, 30));
             drawCentered(g, safe(subtitle, ""), width, 935);
             g.setFont(new Font("Monospaced", Font.PLAIN, 26));
-            drawCentered(g, "Code: " + qr.getCode(), width, 1010);
+            drawCentered(g, "Code: " + code, width, 1010);
             g.setFont(new Font("SansSerif", Font.PLAIN, 22));
             drawCentered(g, "Quét mã để nghe thuyết minh • Scan to listen", width, 1080);
         } catch (Exception ex) {

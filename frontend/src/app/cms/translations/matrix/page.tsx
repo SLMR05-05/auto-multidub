@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Languages, Download, Upload, CheckCircle2, AlertCircle, FileText, Volume2 } from 'lucide-react';
 import TranslationCellDialog, { type CoverageStatus } from '@/components/cms/TranslationCellDialog';
-import { exportTranslationsCsv, importTranslationsCsv, downloadTemplate } from '@/services/cmsTranslations';
+import { exportTranslationsCsv, exportTranslationsXlsx, importTranslationsCsv, importTranslationsXlsx, downloadTemplate } from '@/services/cmsTranslations';
 import {
   getCoverageMatrix,
   getPoiTranslations,
@@ -26,9 +26,10 @@ export default function CmsTranslationMatrixPage() {
   const [translation, setTranslation] = useState<Translation | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
-  const [importResult, setImportResult] = useState<{ inserted: number; updated: number; errors: any[] } | null>(null);
+  const [importResult, setImportResult] = useState<{ imported: number; skipped: number; errors: { line: number; message: string }[] } | null>(null);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState('');
+  const [revision, setRevision] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const translationsCache = useRef(new Map<number, Translation[]>());
   const detailRequest = useRef<AbortController | null>(null);
@@ -51,7 +52,7 @@ export default function CmsTranslationMatrixPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [revision]);
 
   useEffect(() => () => detailRequest.current?.abort(), []);
 
@@ -144,6 +145,13 @@ export default function CmsTranslationMatrixPage() {
             Xuất CSV
           </button>
           <button
+            onClick={() => void exportTranslationsXlsx()}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-sm"
+          >
+            <Download className="w-4 h-4 text-slate-500" />
+            Xuất Excel
+          </button>
+          <button
             onClick={() => downloadTemplate()}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-sm"
           >
@@ -156,17 +164,21 @@ export default function CmsTranslationMatrixPage() {
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm disabled:opacity-50"
           >
             <Upload className="w-4 h-4" />
-            {importing ? 'Đang import…' : 'Nhập CSV'}
+            {importing ? 'Đang import…' : 'Nhập CSV/Excel'}
           </button>
-          <input ref={fileInputRef} type="file" accept=".csv" className="hidden"
+          <input ref={fileInputRef} type="file" accept=".csv,.xlsx" className="hidden"
             onChange={async (e) => {
               const file = e.target.files?.[0];
               if (!file) return;
               setImporting(true);
               setImportError('');
               try {
-                const result = await importTranslationsCsv(file);
+                const result = file.name.toLowerCase().endsWith('.xlsx')
+                  ? await importTranslationsXlsx(file)
+                  : await importTranslationsCsv(file);
                 setImportResult(result);
+                translationsCache.current.clear();
+                setRevision((value) => value + 1);
               } catch (err) {
                 setImportError(err instanceof Error ? err.message : 'Import thất bại');
               } finally {
@@ -181,10 +193,10 @@ export default function CmsTranslationMatrixPage() {
 
       {importResult && (
         <div className="rounded-xl border bg-white p-3 text-xs">
-          <p>Đã import: {importResult.inserted} thêm mới, {importResult.updated} cập nhật.</p>
+          <p>Đã import: {importResult.imported} dòng, bỏ qua {importResult.skipped} dòng.</p>
           {importResult.errors.length > 0 && (
             <ul className="mt-2 list-disc pl-5 text-red-700">
-              {importResult.errors.slice(0, 20).map((e, i) => <li key={i}>Dòng {e.row}: {e.message}</li>)}
+              {importResult.errors.slice(0, 20).map((e, i) => <li key={i}>Dòng {e.line}: {e.message}</li>)}
             </ul>
           )}
         </div>

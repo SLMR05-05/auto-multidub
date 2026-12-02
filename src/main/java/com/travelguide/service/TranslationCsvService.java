@@ -71,6 +71,7 @@ public class TranslationCsvService {
         return csv.toString();
     }
 
+    @Transactional
     public ImportResult importCsv(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CSV file is empty");
@@ -81,36 +82,76 @@ public class TranslationCsvService {
         } catch (IOException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot read CSV file");
         }
-        if (content.startsWith("\uFEFF")) {
+        if (content.startsWith("﻿")) {
             content = content.substring(1);
         }
+        return importRows(parse(content));
+    }
 
-        List<List<String>> rows = parse(content);
+    @Transactional
+    public ImportResult importXlsx(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Excel file is empty");
+        }
+        try (org.apache.poi.ss.usermodel.Workbook workbook =
+                     org.apache.poi.ss.usermodel.WorkbookFactory.create(file.getInputStream())) {
+            var sheet = workbook.getSheetAt(0);
+            var formatter = new org.apache.poi.ss.usermodel.DataFormatter();
+            List<List<String>> rows = new ArrayList<>();
+            for (var row : sheet) {
+                List<String> values = new ArrayList<>();
+                int lastCell = Math.max(row.getLastCellNum(), 0);
+                for (int i = 0; i < lastCell; i++) {
+                    values.add(formatter.formatCellValue(row.getCell(i)));
+                }
+                rows.add(values);
+            }
+            return importRows(rows);
+        } catch (Exception ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Cannot read Excel file: " + ex.getMessage());
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportXlsx() {
+        List<List<String>> rows = parse(exportCsv());
+        try (org.apache.poi.xssf.usermodel.XSSFWorkbook workbook =
+                     new org.apache.poi.xssf.usermodel.XSSFWorkbook();
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            var sheet = workbook.createSheet("translations");
+            for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
+                var row = sheet.createRow(rowIndex);
+                List<String> values = rows.get(rowIndex);
+                for (int column = 0; column < values.size(); column++) {
+                    row.createCell(column).setCellValue(values.get(column));
+                }
+            }
+            workbook.write(out);
+            return out.toByteArray();
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Cannot generate Excel file");
+        }
+    }
+
+    private ImportResult importRows(List<List<String>> rows) {
         int imported = 0;
         int skipped = 0;
         List<ImportError> errors = new ArrayList<>();
-
-        // Export format starts with poi_id; the compact format starts with poi_code.
         int headerOffset = 0;
         if (!rows.isEmpty() && !rows.get(0).isEmpty()
                 && "poi_id".equalsIgnoreCase(rows.get(0).get(0).trim())) {
             headerOffset = 1;
         }
-
         for (int i = 0; i < rows.size(); i++) {
             List<String> row = rows.get(i);
             int line = i + 1;
-            if (row.isEmpty() || row.stream().allMatch(String::isBlank)) {
-                continue;
-            }
-            if (i == 0 && row.get(0).equalsIgnoreCase("poi_id")) {
-                continue;
-            }
+            if (row.isEmpty() || row.stream().allMatch(String::isBlank)) continue;
+            if (i == 0 && (row.get(0).equalsIgnoreCase("poi_id")
+                    || row.get(0).equalsIgnoreCase("poi_code"))) continue;
             int offset = headerOffset;
-            if (offset == 0 && row.size() >= 6 && row.get(0).trim().matches("\\d+")) {
-                // Headerless export row: poi_id,poi_code,language,name,description,tts_script
-                offset = 1;
-            }
+            if (offset == 0 && row.size() >= 6 && row.get(0).trim().matches("\\d+")) offset = 1;
             if (row.size() < offset + 4) {
                 skipped++;
                 errors.add(new ImportError(line, "Expected at least: poi_code,language,name"));
@@ -121,7 +162,10 @@ public class TranslationCsvService {
             String name = row.get(offset + 2).trim();
             String description = row.size() > offset + 3 ? row.get(offset + 3) : null;
             String ttsScript = row.size() > offset + 4 ? row.get(offset + 4) : null;
-
+            if (name.isBlank() && (description == null || description.isBlank())
+                    && (ttsScript == null || ttsScript.isBlank())) {
+                continue;
+            }
             try {
                 if (!languages.supports(language)) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -133,7 +177,7 @@ public class TranslationCsvService {
                 Poi poi = pois.findByCode(poiCode)
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                                 "POI code not found: " + poiCode));
-                poiService.upsertTranslation(poi.getId(), language,
+                poiService.upsertTranslationQuietly(poi.getId(), language,
                         new TranslationRequest(name, blankToNull(description), blankToNull(ttsScript)));
                 imported++;
             } catch (Exception ex) {

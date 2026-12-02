@@ -10,6 +10,7 @@ export default function TourRouteMap({ name, stops, onClose }: { name: string; s
   useEffect(() => {
     let map: any = null;
     let cancelled = false;
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
     void import('leaflet').then((L) => {
       if (cancelled || !containerRef.current) return;
       map = L.map(containerRef.current, { zoomControl: true });
@@ -34,10 +35,11 @@ export default function TourRouteMap({ name, stops, onClose }: { name: string; s
       });
       if (latLngs.length > 0) map.fitBounds(latLngs, { padding: [32, 32] });
       else map.setView([10.764, 106.703], 14);
-      setTimeout(() => map?.invalidateSize(), 100);
+      resizeTimer = setTimeout(() => { if (!cancelled) map?.invalidateSize(); }, 100);
     });
     return () => {
       cancelled = true;
+      if (resizeTimer) clearTimeout(resizeTimer);
       if (map) map.remove();
     };
   }, [stops]);

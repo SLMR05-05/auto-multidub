@@ -1,4 +1,4 @@
-const CACHE_NAME = 'auto-multidub-v1';
+const CACHE_NAME = 'auto-multidub-v2';
 const APP_SHELL = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -45,15 +45,11 @@ self.addEventListener('fetch', (event) => {
     })());
     return;
   }
-  // Network-first for API and navigation
-  if (url.origin !== self.location.origin || event.request.mode === 'navigate') {
+  // Network-first for navigations; APIs and cross-origin requests stay untouched so a
+  // failed API call can never be replaced by the cached app shell (HTML).
+  if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).then((res) => {
-        const clone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => undefined);
-        return res;
-      }).catch(() => caches.match(event.request).then((r) => r || caches.match('/'))),
+      fetch(event.request).catch(() => caches.match('/')),
     );
-    return;
   }
 });

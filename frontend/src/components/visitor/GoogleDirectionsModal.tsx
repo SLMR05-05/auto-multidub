@@ -213,7 +213,8 @@ export default function GoogleDirectionsModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 animate-fadeIn">
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 animate-fadeIn"
+      role="dialog" aria-modal="true" aria-labelledby="directions-modal-title">
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-4xl h-[92vh] max-h-[820px] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
@@ -222,7 +223,7 @@ export default function GoogleDirectionsModal({
               <Navigation className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
+              <h2 id="directions-modal-title" className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
                 Chỉ đường tới {poi.name}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
@@ -236,6 +237,7 @@ export default function GoogleDirectionsModal({
             type="button"
             onClick={onClose}
             className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition"
+            aria-label="Đóng chỉ dẫn đường"
           >
             <X className="w-5 h-5" />
           </button>
@@ -277,6 +279,7 @@ export default function GoogleDirectionsModal({
                 type="button"
                 onClick={onClose}
                 className="py-3 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs sm:text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                aria-label="Đóng"
               >
                 Đóng
               </button>

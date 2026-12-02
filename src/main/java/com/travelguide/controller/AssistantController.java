@@ -79,4 +79,13 @@ public class AssistantController {
     public ConversationStatsResponse stats() {
         return service.stats();
     }
+
+    @GetMapping("/api/v1/admin/assistant/questions")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','ANALYST')")
+    public QuestionStatsResponse questions(
+            @RequestParam(required = false) java.time.LocalDate from,
+            @RequestParam(required = false) java.time.LocalDate to,
+            @RequestParam(defaultValue = "10") int limit) {
+        return service.topQuestions(from, to, limit);
+    }
 }

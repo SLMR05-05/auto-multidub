@@ -139,6 +139,7 @@ public class PoiDtos {
             String busStopName,
             long version,
             boolean previouslyPublished,
+            boolean pendingChanges,
             int translationCount,
             int audioCount,
             int imageCount,

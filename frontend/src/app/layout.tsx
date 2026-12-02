@@ -8,13 +8,15 @@ export const metadata: Metadata = {
   icons: {
     icon: "/favicon.ico",
   },
+  openGraph: {
+    images: [{ url: "/share.jpg" }],
+  },
+  themeColor: "#f8fafc",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
 };
 
 export default function RootLayout({
@@ -23,8 +25,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi">
+    <html lang="vi" data-type="software" data-radius="soft" data-buttons="solid|pill|tonal|arrow" data-motion>
       <head>
+        <meta name="page-type" content="software" />
+        <meta name="site-kind" content="software" />
+        <link rel="preconnect" href="https://unpkg.com" />
         <link
           rel="stylesheet"
           href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"

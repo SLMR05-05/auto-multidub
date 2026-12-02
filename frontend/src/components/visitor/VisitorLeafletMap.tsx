@@ -363,7 +363,7 @@ export default function VisitorLeafletMap({
   }, [userLocation, onRecenter]);
 
   return (
-    <div className="relative w-full h-[calc(100vh-4rem)] md:h-full bg-slate-900 overflow-hidden select-none">
+    <div className="relative w-full h-[calc(100dvh-7.5rem)] md:h-full bg-slate-900 overflow-hidden select-none">
       {/* Leaflet DOM Container */}
       <div ref={mapContainerRef} className="w-full h-full z-0" />
 
@@ -402,11 +402,12 @@ export default function VisitorLeafletMap({
         {!audioUnlocked && (
           <button
             onClick={onUnlockAudio}
-            className="pointer-events-auto bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 shadow-lg active:scale-95 transition-all"
+            aria-label="Bật tự động phát âm thanh"
+            className="pointer-events-auto bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-2.5 sm:px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 shadow-lg active:scale-95 transition-all"
             title="Nhấn để cho phép tự động phát âm thanh ngoài thực địa"
           >
-            <Volume2 className="w-4 h-4 animate-bounce" />
-            <span>Bật tự động phát âm thanh</span>
+            <Volume2 className="w-4 h-4 animate-bounce" aria-hidden="true" />
+            <span className="hidden sm:inline">Bật tự động phát âm thanh</span>
           </button>
         )}
       </div>
@@ -478,7 +479,7 @@ export default function VisitorLeafletMap({
 
       {/* Mobile Bottom Sheet Modal for Selected POI */}
       {selectedPoi && (
-        <div className="md:hidden absolute bottom-4 left-3 right-3 z-30 max-w-md mx-auto bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 animate-in slide-in-from-bottom duration-300">
+        <div className="md:hidden absolute bottom-20 left-3 right-3 z-30 max-w-md mx-auto bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 animate-in slide-in-from-bottom duration-300">
           <div className="flex items-start gap-3">
             {selectedPoi.images && selectedPoi.images[0] ? (
               <img
@@ -513,7 +514,7 @@ export default function VisitorLeafletMap({
           <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100">
             <button
               onClick={() => onPlayPoi(selectedPoi)}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-600 text-white font-semibold text-xs shadow hover:bg-emerald-700 active:scale-98 transition-all"
+              className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-700 text-white font-semibold text-xs shadow hover:bg-emerald-600 active:scale-98 transition-all"
             >
               <Volume2 className="w-4 h-4" />
               Nghe thuyết minh ngay
