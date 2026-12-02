@@ -42,7 +42,7 @@ function createMockCatalog(): VisitorCatalog {
         isPrerecorded: true
       }],
       images: [{
-        id: 1, poiId: 1, fileName: 'pagoda.jpg', imageUrl: 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=800&q=80',
+        id: 1, poiId: 1, fileName: 'pagoda.jpg', imageUrl: '/images/poi-placeholder.svg',
         orderIndex: 0, isPrimary: true
       }],
     },
@@ -71,7 +71,7 @@ function createMockCatalog(): VisitorCatalog {
         isPrerecorded: true
       }],
       images: [{
-        id: 2, poiId: 2, fileName: 'museum.jpg', imageUrl: 'https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=800&q=80',
+        id: 2, poiId: 2, fileName: 'museum.jpg', imageUrl: '/images/poi-placeholder.svg',
         orderIndex: 0, isPrimary: true
       }],
     },
@@ -98,7 +98,7 @@ function createMockCatalog(): VisitorCatalog {
         isPrerecorded: true
       }],
       images: [{
-        id: 3, poiId: 3, fileName: 'restaurant.jpg', imageUrl: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80',
+        id: 3, poiId: 3, fileName: 'restaurant.jpg', imageUrl: '/images/poi-placeholder.svg',
         orderIndex: 0, isPrimary: true
       }],
     }

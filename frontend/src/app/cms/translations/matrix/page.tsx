@@ -218,7 +218,7 @@ export default function CmsTranslationMatrixPage() {
           <span className="w-3 h-3 rounded-full bg-red-400"></span> Thiếu nội dung
         </span>
         {!loading && !error && (
-          <span className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+          <span className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[12px] font-bold text-emerald-700">
             <CheckCircle2 className="w-3.5 h-3.5" />
             {completeCount}/{rows.length} POI đủ bản dịch & TTS
           </span>
@@ -267,7 +267,7 @@ export default function CmsTranslationMatrixPage() {
                 <tr key={row.poiId} className="hover:bg-slate-50/50 transition-colors">
                   <td className="py-3.5 px-4">
                     <p className="font-bold text-slate-900">{row.poiName}</p>
-                    <span className="text-[10px] text-slate-400 font-mono">{row.poiCode}</span>
+                    <span className="text-[11px] text-slate-500 font-mono">{row.poiCode}</span>
                   </td>
                   <td className="py-3.5 px-3 text-center font-bold text-emerald-600">
                     {row.translationCount}/{row.languages.length}
@@ -281,7 +281,7 @@ export default function CmsTranslationMatrixPage() {
                           onClick={() => openCell(row, cells.get(code), status.type)}
                           title="Nhấn để xem chi tiết"
                           aria-label={`${row.poiName} - ${code} - ${status.label}. Nhấn để xem chi tiết`}
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition hover:-translate-y-0.5 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/60 ${status.color}`}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition hover:-translate-y-0.5 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/60 ${status.color}`}
                         >
                           {status.type === 'AUDIO' && <Volume2 className="w-3 h-3" />}
                           {status.type === 'TTS' && <FileText className="w-3 h-3" />}

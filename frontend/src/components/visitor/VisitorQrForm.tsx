@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { QrCode } from 'lucide-react';
+import { ArrowLeft, Loader2, QrCode } from 'lucide-react';
 import { ApiError } from '@/services/api';
 import { resolveVisitorQr } from '@/services/visitorCatalog';
 import { useLanguageStore } from '@/stores/languageStore';
@@ -55,28 +56,67 @@ export default function VisitorQrForm({ initialCode = '', embedded = false }: { 
   }, [initialCode, resolve]);
 
   const section = (
-    <section className={`${embedded ? '' : 'mx-auto max-w-lg'} space-y-4 rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl`}>
+    <section className={`${embedded ? '' : 'mx-auto w-full max-w-lg'} rounded-2xl border border-slate-200/80 bg-white p-6 shadow-soft`}>
       {!embedded && (
-        <h1 className="flex items-center gap-2 text-xl font-bold"><QrCode aria-hidden="true" /> Mở điểm thuyết minh bằng mã QR</h1>
+        <>
+          <span className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-emerald-800">
+            <QrCode className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <h1 className="mt-4 font-display text-2xl font-semibold text-slate-900">
+            {pending ? 'Đang mở điểm thuyết minh…' : 'Mở điểm bằng mã QR'}
+          </h1>
+        </>
       )}
-      <p className="text-sm text-slate-300">Nhập mã trên bảng hướng dẫn hoặc dán liên kết đã quét bằng camera điện thoại.</p>
-      <form onSubmit={handleSubmit} className="flex flex-wrap gap-2">
-        <label htmlFor="qr-code" className="sr-only">Mã hoặc liên kết QR</label>
-        <input id="qr-code" name="qr-code" required value={input} onChange={(event) => setInput(event.target.value)}
-          autoComplete="off" spellCheck={false} placeholder="Ví dụ: 7RcGtTOoW5"
-          className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400" />
-        <button type="submit" disabled={pending} className="rounded-xl bg-emerald-600 px-5 py-2.5 font-semibold transition-colors hover:bg-emerald-700 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
-          {pending ? 'Đang tra mã…' : 'Mở'}
-        </button>
-      </form>
-      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+      <p className={`text-sm leading-relaxed text-slate-600 ${embedded ? '' : 'mt-1'}`}>
+        {pending
+          ? 'Hệ thống đang tra mã và chuẩn bị audio theo ngôn ngữ bạn chọn.'
+          : 'Nhập mã trên bảng hướng dẫn hoặc dán liên kết đã quét bằng camera điện thoại.'}
+      </p>
+
+      {pending ? (
+        <p className="mt-5 flex items-center gap-2 text-sm font-medium text-emerald-800" role="status">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Đang tra mã…
+        </p>
+      ) : (
+        <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <label htmlFor="qr-code" className="sr-only">Mã hoặc liên kết QR</label>
+          <input
+            id="qr-code"
+            name="qr-code"
+            required
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Ví dụ: 7RcGtTOoW5"
+            className="field min-w-0 flex-1"
+          />
+          <button type="submit" disabled={pending} className="btn-primary shrink-0">
+            Mở điểm
+          </button>
+        </form>
+      )}
+
+      {error && (
+        <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2">
+          <p role="alert" className="text-sm text-rose-700">{error}</p>
+          <Link href="/qr" className="mt-1 inline-block text-xs font-semibold text-rose-700 underline underline-offset-2">
+            Thử quét lại hoặc nhập mã khác
+          </Link>
+        </div>
+      )}
     </section>
   );
 
   if (embedded) return section;
   return (
-    <div className="min-h-screen bg-slate-950 px-4 pb-28 pt-10 text-white">
-      {section}
+    <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-4 pb-24 pt-8">
+      <div className="w-full max-w-lg">
+        <Link href="/" className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition-colors hover:text-emerald-800">
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Về bản đồ
+        </Link>
+        {section}
+      </div>
     </div>
   );
 }

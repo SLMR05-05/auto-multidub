@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Poi } from '@/types';
 import {
-  MapPin,
   Navigation,
   Compass,
   Layers,
@@ -238,7 +237,7 @@ export default function VisitorLeafletMap({
         // Custom HTML Marker Icon
         const iconHtml = `
           <div class="relative group cursor-pointer flex flex-col items-center">
-            <div class="w-8 h-8 rounded-full shadow-lg flex items-center justify-center transition-all ${
+            <div class="w-8 h-8 rounded-full shadow-lg flex items-center justify-center transition ${
               isSelected
                 ? 'bg-emerald-500 text-white scale-125 ring-4 ring-emerald-300/60'
                 : isNearest
@@ -249,7 +248,7 @@ export default function VisitorLeafletMap({
                 <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/>
               </svg>
             </div>
-            <div class="mt-1 whitespace-nowrap bg-slate-900/90 text-white text-[10px] font-semibold px-2 py-0.5 rounded shadow pointer-events-none border border-slate-700">
+            <div class="mt-1 whitespace-nowrap bg-slate-900/90 text-white text-[11px] font-semibold px-2 py-0.5 rounded shadow pointer-events-none border border-slate-700">
               ${poi.name.split('-')[0].trim()}${isNearest ? ' · ' + Math.round(nearestDistance) + 'm' : ''}
             </div>
           </div>
@@ -376,7 +375,7 @@ export default function VisitorLeafletMap({
               <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></div>
               <span className="font-medium text-emerald-400">GPS Sẵn sàng</span>
               {gpsAccuracy && (
-                <span className="text-[10px] text-slate-300">
+                <span className="text-[11px] text-slate-300">
                   (±{Math.round(gpsAccuracy)}m)
                 </span>
               )}
@@ -403,7 +402,7 @@ export default function VisitorLeafletMap({
           <button
             onClick={onUnlockAudio}
             aria-label="Bật tự động phát âm thanh"
-            className="pointer-events-auto bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-2.5 sm:px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 shadow-lg active:scale-95 transition-all"
+            className="pointer-events-auto bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-2.5 sm:px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 shadow-lg active:scale-95 transition"
             title="Nhấn để cho phép tự động phát âm thanh ngoài thực địa"
           >
             <Volume2 className="w-4 h-4 animate-bounce" aria-hidden="true" />
@@ -416,17 +415,20 @@ export default function VisitorLeafletMap({
       <div className="absolute right-3 bottom-24 md:bottom-6 z-20 flex flex-col gap-2 pointer-events-auto">
         <button
           onClick={handleRecenter}
-          className="w-10 h-10 rounded-xl bg-white text-slate-800 shadow-md border border-slate-200 flex items-center justify-center hover:bg-slate-50 active:scale-95 transition-all"
+          className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-white text-slate-800 shadow-md transition hover:bg-slate-50 active:scale-95"
           title="Về vị trí của tôi"
+          aria-label="Về vị trí của tôi"
         >
-          <Navigation className="w-5 h-5 text-emerald-600 fill-emerald-100" />
+          <Navigation className="h-5 w-5 fill-emerald-100 text-emerald-700" aria-hidden="true" />
         </button>
 
         <div className="relative">
           <button
             onClick={() => setShowLayerMenu(!showLayerMenu)}
-            className="w-10 h-10 rounded-xl bg-white text-slate-800 shadow-md border border-slate-200 flex items-center justify-center hover:bg-slate-50 active:scale-95 transition-all"
+            className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-white text-slate-800 shadow-md transition hover:bg-slate-50 active:scale-95"
             title="Đổi lớp bản đồ"
+            aria-label="Đổi lớp bản đồ"
+            aria-expanded={showLayerMenu}
           >
             <Layers className="w-5 h-5 text-slate-700" />
           </button>
@@ -479,52 +481,47 @@ export default function VisitorLeafletMap({
 
       {/* Mobile Bottom Sheet Modal for Selected POI */}
       {selectedPoi && (
-        <div className="md:hidden absolute bottom-20 left-3 right-3 z-30 max-w-md mx-auto bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 animate-in slide-in-from-bottom duration-300">
+        <div className="md:hidden absolute bottom-20 left-3 right-3 z-30 mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl">
           <div className="flex items-start gap-3">
-            {selectedPoi.images && selectedPoi.images[0] ? (
-              <img
-                src={selectedPoi.images[0].imageUrl}
-                alt={selectedPoi.name}
-                className="w-20 h-20 rounded-xl object-cover shrink-0 shadow-sm"
-              />
-            ) : (
-              <div className="w-20 h-20 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
-                <MapPin className="w-8 h-8 text-slate-400" />
-              </div>
-            )}
+            <img
+              src={selectedPoi.images?.[0]?.imageUrl || '/images/poi-placeholder.svg'}
+              alt={selectedPoi.name}
+              width="80"
+              height="80"
+              loading="lazy"
+              className="h-20 w-20 shrink-0 rounded-xl object-cover shadow-sm"
+            />
 
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5 mb-1">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+            <div className="min-w-0 flex-1">
+              <div className="mb-1 flex items-center gap-1.5">
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[12px] font-bold text-emerald-800">
                   {selectedPoi.ward?.name || 'Quận 4'}
                 </span>
-                <span className="text-xs text-slate-500">
-                  Bán kính: {selectedPoi.radiusMeters || 50}m
-                </span>
+                <span className="text-xs text-slate-500">Bán kính {selectedPoi.radiusMeters || 50}m</span>
               </div>
-              <h3 className="font-bold text-sm text-slate-900 line-clamp-1 leading-snug">
+              <h3 className="line-clamp-1 text-sm font-bold leading-snug text-slate-900">
                 {selectedPoi.name}
               </h3>
-              <p className="text-xs text-slate-600 line-clamp-2 mt-1">
+              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">
                 {selectedPoi.translations?.[0]?.description || 'Chưa có bài giới thiệu.'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100">
+          <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
             <button
               onClick={() => onPlayPoi(selectedPoi)}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-700 text-white font-semibold text-xs shadow hover:bg-emerald-600 active:scale-98 transition-all"
+              className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-800 active:scale-95"
             >
-              <Volume2 className="w-4 h-4" />
-              Nghe thuyết minh ngay
+              <Volume2 className="h-4 w-4" aria-hidden="true" />
+              Nghe thuyết minh
             </button>
 
             <Link
               href={`/poi/${selectedPoi.id}`}
-              className="flex items-center justify-center gap-1 py-2.5 px-3 rounded-xl bg-slate-100 text-slate-800 font-semibold text-xs hover:bg-slate-200 transition-colors"
+              className="flex min-h-[40px] items-center justify-center gap-1 rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-200"
             >
-              <Info className="w-4 h-4" />
+              <Info className="h-4 w-4" aria-hidden="true" />
               Chi tiết
             </Link>
           </div>

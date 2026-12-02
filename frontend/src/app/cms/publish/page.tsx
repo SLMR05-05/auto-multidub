@@ -330,7 +330,7 @@ export default function CmsPublishPage() {
             <td className="p-2">
               <strong>{pkg.languageCode}</strong>
               <p className="text-xs text-slate-500">{pkg.name}</p>
-              <p className="text-[10px] text-slate-400">{pkg.code} · {pkg.poiCount} POI</p>
+              <p className="text-[11px] text-slate-500">{pkg.code} · {pkg.poiCount} POI</p>
             </td>
             <td className="text-xs text-slate-600">
               {pkg.tourId ? `Tour #${pkg.tourId}` : pkg.wardId ? `Phường #${pkg.wardId}` : 'Toàn bộ'}

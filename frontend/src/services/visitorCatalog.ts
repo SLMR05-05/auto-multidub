@@ -107,7 +107,7 @@ function adaptPoi(data: PoiData, media: PoiMedia, requestedLanguage: string): Po
   };
 }
 
-type VisitorTour = Omit<Tour, 'estimatedMinutes'>;
+type VisitorTour = Omit<Tour, 'estimatedMinutes'> & { estimatedMinutes?: number };
 
 export interface VisitorCatalog {
   pois: Poi[];

@@ -1,28 +1,64 @@
 import type { ReactNode } from 'react';
-import { Compass } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, Compass, MapPin, QrCode, Volume2 } from 'lucide-react';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-slate-50">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-emerald-100/80 via-slate-50 to-transparent"
-      />
-      <main className="relative flex flex-1 items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md">
-          <div className="mb-6 text-center">
-            <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/25">
-              <Compass className="h-7 w-7" aria-hidden="true" />
-            </div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Auto-Narration</h1>
-            <p className="mt-1 text-sm text-slate-500">Hướng dẫn viên cá nhân bỏ túi</p>
-            <p className="mt-2 text-xs text-slate-500">Quận 4 · Thuyết minh đa ngôn ngữ theo GPS và QR</p>
+    <div className="relative min-h-[100dvh] overflow-hidden">
+      <div className="mx-auto grid min-h-[100dvh] max-w-6xl items-center gap-8 px-4 py-8 lg:grid-cols-2 lg:gap-16 lg:px-8">
+        <section className="visitor-hero relative hidden overflow-hidden rounded-3xl p-10 text-white shadow-lift lg:block">
+          <div className="absolute -right-24 -top-20 h-72 w-72 rounded-full border border-white/10" aria-hidden="true" />
+          <div className="absolute -bottom-28 -left-16 h-80 w-80 rounded-full border border-white/10" aria-hidden="true" />
+
+          <Link href="/" className="relative flex items-center gap-2.5">
+            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-500 text-[#0d1f1a]">
+              <Compass className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <span>
+              <span className="block text-lg font-extrabold tracking-tight">Auto-Narration</span>
+              <span className="block text-[12px] text-white/55">Quận 4 · TP. Hồ Chí Minh</span>
+            </span>
+          </Link>
+
+          <div className="relative mt-20 max-w-sm">
+            <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-emerald-300">Cẩm nang số</p>
+            <p className="mt-3 font-display text-[2.75rem] font-semibold leading-[1.08]">
+              Mỗi con phố Quận 4, một câu chuyện.
+            </p>
+            <p className="mt-4 text-sm leading-relaxed text-white/60">
+              Thuyết minh tự động theo GPS, mã QR và trợ lý Voice AI đa ngôn ngữ. Không cần tài khoản để bắt đầu.
+            </p>
           </div>
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-7">
-            {children}
-          </section>
-        </div>
-      </main>
+
+          <ul className="relative mt-12 space-y-3 text-sm text-white/70">
+            <li className="flex items-center gap-3"><MapPin className="h-4 w-4 text-emerald-300" aria-hidden="true" /> Bản đồ 3 phường Khánh Hội, Vĩnh Hội, Xóm Chiếu</li>
+            <li className="flex items-center gap-3"><Volume2 className="h-4 w-4 text-emerald-300" aria-hidden="true" /> Nghe thuyết minh rảnh tay khi đi bộ</li>
+            <li className="flex items-center gap-3"><QrCode className="h-4 w-4 text-emerald-300" aria-hidden="true" /> Quét QR tại điểm để nghe ngay</li>
+          </ul>
+        </section>
+
+        <main className="mx-auto w-full max-w-md">
+          <div className="mb-6 flex items-center justify-center gap-2.5 lg:hidden">
+            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-800 text-white">
+              <Compass className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <span>
+              <span className="block text-lg font-extrabold tracking-tight text-slate-900">Auto-Narration</span>
+              <span className="block text-[12px] text-slate-500">Quận 4 · TP. Hồ Chí Minh</span>
+            </span>
+          </div>
+
+          <section className="surface-card p-6 md:p-7">{children}</section>
+
+          <Link
+            href="/"
+            className="mt-5 flex items-center justify-center gap-1.5 text-sm font-semibold text-slate-500 transition-colors hover:text-emerald-800"
+          >
+            Tiếp tục không cần đăng nhập
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </main>
+      </div>
     </div>
   );
 }

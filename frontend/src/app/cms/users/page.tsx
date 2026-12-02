@@ -102,7 +102,7 @@ export default function CmsUsersAuditPage() {
                   <div className="flex items-center gap-2">
                     <p className="font-bold text-xs text-slate-900">{u.fullName}</p>
                     <span
-                      className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                      className={`text-[11px] font-mono font-bold px-1.5 py-0.5 rounded ${
                         u.role === 'ADMIN'
                           ? 'bg-emerald-100 text-emerald-700'
                           : u.role === 'EDITOR'
@@ -113,14 +113,14 @@ export default function CmsUsersAuditPage() {
                       {u.role}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5">{u.email}</p>
+                  <p className="text-[12px] text-slate-500 mt-0.5">{u.email}</p>
                   {(u.lockedUntil && new Date(u.lockedUntil).getTime() > Date.now()) && (
-                    <p className="mt-1 text-[10px] font-semibold text-rose-600">
+                    <p className="mt-1 text-[11px] font-semibold text-rose-600">
                       Khóa tạm đến {new Date(u.lockedUntil).toLocaleString()}
                     </p>
                   )}
                   {(u.failedLoginAttempts ?? 0) > 0 && (
-                    <p className="text-[10px] text-amber-600">Sai đăng nhập: {u.failedLoginAttempts}</p>
+                    <p className="text-[11px] text-amber-600">Sai đăng nhập: {u.failedLoginAttempts}</p>
                   )}
                 </div>
 
@@ -140,20 +140,20 @@ export default function CmsUsersAuditPage() {
                         setError(err instanceof Error ? err.message : 'Không đổi được vai trò');
                       }
                     }}
-                    className="text-[11px] px-1.5 py-1 rounded border bg-white"
+                    className="text-[12px] px-1.5 py-1 rounded border bg-white"
                   >
                     <option value="ADMIN">ADMIN</option>
                     <option value="EDITOR">EDITOR</option>
                     <option value="ANALYST">ANALYST</option>
                   </select>
                   <button onClick={async () => { try { setError(''); setNotice(''); await setCmsUserActive(u.id, !u.isActive); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Lỗi'); } }}
-                    className="text-[11px] px-2 py-1 rounded border">
+                    className="text-[12px] px-2 py-1 rounded border">
                     {u.isActive ? 'Khóa' : 'Mở khóa'}
                   </button>
                   <button onClick={async () => {
                     const pw = prompt('Mật khẩu mới:'); if (!pw) return;
                     try { setError(''); await resetCmsUserPassword(u.id, pw); setNotice(`Đã reset mật khẩu cho ${u.email}`); } catch (e) { setError(e instanceof Error ? e.message : 'Lỗi'); }
-                  }} className="text-[11px] px-2 py-1 rounded border">Reset MK</button>
+                  }} className="text-[12px] px-2 py-1 rounded border">Reset MK</button>
                 </div>
               </div>
             ))}
@@ -167,12 +167,12 @@ export default function CmsUsersAuditPage() {
               <History className="w-4 h-4 text-emerald-600" />
               Nhật ký kiểm toán (Audit Log)
             </h2>
-            <span className="text-[10px] text-red-600 bg-red-50 border border-red-200 font-bold px-2 py-0.5 rounded-full">
+            <span className="text-[11px] text-red-600 bg-red-50 border border-red-200 font-bold px-2 py-0.5 rounded-full">
               Bất biến (Cấm sửa / xóa)
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 text-[11px]">
+          <div className="grid grid-cols-2 gap-2 text-[12px]">
             <input
               value={auditActor}
               onChange={(event) => { setAuditActor(event.target.value); setAuditPage(0); }}
@@ -205,23 +205,23 @@ export default function CmsUsersAuditPage() {
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-800">{log.actorEmail ?? 'system'}</span>
-                  <span className="text-[10px] text-slate-400">{new Date(log.createdAt).toLocaleString()}</span>
+                  <span className="text-[11px] text-slate-500">{new Date(log.createdAt).toLocaleString()}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono font-bold text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                  <span className="font-mono font-bold text-[11px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
                     {log.action}
                   </span>
                   <span className="text-slate-600">{log.entityType}#{log.entityId}</span>
                 </div>
                 {(log.beforeData || log.afterData) && (
                   <details className="mt-1">
-                    <summary className="cursor-pointer text-[10px] font-semibold text-slate-500">Xem thay đổi</summary>
+                    <summary className="cursor-pointer text-[11px] font-semibold text-slate-500">Xem thay đổi</summary>
                     <div className="mt-1 space-y-1">
                       {log.beforeData && (
-                        <pre className="max-h-24 overflow-auto rounded bg-white p-1.5 text-[9px] text-slate-600">{log.beforeData}</pre>
+                        <pre className="max-h-24 overflow-auto rounded bg-white p-1.5 text-[11px] text-slate-600">{log.beforeData}</pre>
                       )}
                       {log.afterData && (
-                        <pre className="max-h-24 overflow-auto rounded bg-emerald-50 p-1.5 text-[9px] text-emerald-800">{log.afterData}</pre>
+                        <pre className="max-h-24 overflow-auto rounded bg-emerald-50 p-1.5 text-[11px] text-emerald-800">{log.afterData}</pre>
                       )}
                     </div>
                   </details>

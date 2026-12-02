@@ -20,6 +20,9 @@ type RouteResult = {
 };
 
 const VISITOR_ROUTES = [
+  { route: '/', label: 'Bản đồ' },
+  { route: '/list', label: 'Danh sách điểm' },
+  { route: '/poi/{poi}', label: 'Chi tiết điểm' },
   { route: '/settings', label: 'Cài đặt du khách' },
   { route: '/tours', label: 'Danh sách tour' },
   { route: '/offline', label: 'Gói offline' },
@@ -170,11 +173,14 @@ type Seeded = Awaited<ReturnType<typeof seed>>;
 
 function expectedText(route: string, seeded: Seeded) {
   const map: Record<string, string> = {
+    '/': seeded.poiDisplayName,
+    '/list': seeded.poiDisplayName,
+    '/poi/{poi}': seeded.poiDisplayName,
     '/settings': 'Cài đặt trải nghiệm',
     '/tours': seeded.tourName,
     '/offline': seeded.packageName,
     '/profile': VISITOR.email,
-    '/assistant': 'Hỏi đáp Voice AI',
+    '/assistant': 'Trợ lý Voice AI',
     '/qr': 'Mở điểm thuyết minh bằng mã QR',
     '/cms': 'Tổng quan tham quan',
     '/cms/dashboard': 'Tổng quan tham quan',
@@ -183,7 +189,7 @@ function expectedText(route: string, seeded: Seeded) {
     '/cms/bus-stops': 'Quản lý Phường & Trạm dừng Xe buýt',
     '/cms/devices': 'Quản lý Thiết bị Truy cập',
     '/cms/languages': 'Quản lý Danh mục Ngôn ngữ Hệ thống',
-    '/cms/login': 'Đăng nhập Quản trị CMS',
+    '/cms/login': 'Chào mừng trở lại',
     '/cms/playback-logs': 'Nhật ký phát (Playback Log)',
     '/cms/poi': 'Quản lý Điểm thuyết minh',
     '/cms/publish': 'Xuất bản dữ liệu tham quan',
@@ -211,7 +217,7 @@ async function exercise(page: Page, route: string, seeded: Seeded, notes: string
     notes.push('toggle autoPlay + đổi GPS mode + hệ số bán kính');
   } else if (route === '/tours') {
     await expect(page.getByText(seeded.tourName, { exact: false }).first()).toBeVisible();
-    await page.getByRole('link', { name: /Bắt đầu hành trình Tour/ }).first().click();
+    await page.getByRole('link', { name: /Bắt đầu tour/ }).first().click();
     await expect(page).toHaveURL(/\/poi\/\d+/, { timeout: 15_000 });
     await page.goBack();
     await expect(page.getByText(seeded.tourName, { exact: false }).first()).toBeVisible();
@@ -223,7 +229,7 @@ async function exercise(page: Page, route: string, seeded: Seeded, notes: string
   } else if (route === '/offline') {
     const row = page.locator('li').filter({ hasText: seeded.packageName }).first();
     await expect(row).toBeVisible({ timeout: 20_000 });
-    const download = row.getByRole('button', { name: 'Tải', exact: true });
+    const download = row.getByRole('button', { name: /Tải gói/ });
     await download.click();
     await expect(row.getByText(/Đã tải ·/)).toBeVisible({ timeout: 90_000 });
     notes.push('tải gói offline + lưu IndexedDB/cache');
@@ -236,10 +242,10 @@ async function exercise(page: Page, route: string, seeded: Seeded, notes: string
     await input.fill('Có món ăn nào ngon?');
     await input.press('Enter');
     await expect(page.getByText(/Gợi ý: khu vực Quận 4/)).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: /Dịch đàm thoại 2 chiều/ }).click();
+    await page.getByRole('tab', { name: /Phiên dịch/ }).click();
     await page.getByRole('button', { name: /Nói câu tiếng Việt/ }).click();
     await expect(page.getByText('How much does this dish cost?')).toBeVisible();
-    await page.getByRole('button', { name: /Hỏi đáp Voice AI/ }).click();
+    await page.getByRole('tab', { name: /^Hỏi đáp$/ }).click();
     notes.push('gửi câu hỏi có trả lời + dịch mẫu 2 chiều');
   } else if (route === '/qr') {
     await expect(page.locator('#qr-code')).toBeVisible();
@@ -341,7 +347,7 @@ async function exercise(page: Page, route: string, seeded: Seeded, notes: string
 
 test.describe.configure({ mode: 'serial' });
 
-test('UI sweep: 23 routes desktop + mobile, navigation and interactions', async ({ page, request }) => {
+test('UI sweep: 26 routes desktop + mobile, navigation and interactions', async ({ page, request }) => {
   test.setTimeout(15 * 60_000);
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -376,7 +382,7 @@ test('UI sweep: 23 routes desktop + mobile, navigation and interactions', async 
   await expect(page).not.toHaveURL(/\/login/, { timeout: 20_000 });
 
   async function check(route: string, group: 'visitor' | 'cms', label: string) {
-    const target = route.replace('{qr}', seeded.qrCode);
+    const target = route.replace('{qr}', seeded.qrCode).replace('{poi}', String(seeded.poiId));
     const only = (process.env.SWEEP_ONLY ?? '').split(',').map((s) => s.trim()).filter(Boolean);
     if (only.length && !only.some((prefix) => target.startsWith(prefix))) return;
     const notes: string[] = [];
@@ -471,5 +477,5 @@ test('UI sweep: 23 routes desktop + mobile, navigation and interactions', async 
   for (const item of failed) {
     console.log(` - ${item.route}: http=${JSON.stringify(item.failedResponses)} console=${JSON.stringify(item.consoleErrors)} page=${JSON.stringify(item.pageErrors)} overflow=${JSON.stringify(item.overflow)} notes=${JSON.stringify(item.notes)}`);
   }
-  expect(results.length).toBe(23);
+  expect(results.length).toBe(26);
 });

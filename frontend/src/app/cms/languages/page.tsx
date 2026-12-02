@@ -104,7 +104,7 @@ export default function CmsLanguagesPage() {
           </p>
         </div>
         <button onClick={() => { setFormError(''); setShowAddModal(true); }}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm active:scale-95 transition-all self-start">
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm active:scale-95 transition self-start">
           <Plus className="w-4 h-4" />
           Thêm ngôn ngữ mới
         </button>
@@ -136,7 +136,7 @@ export default function CmsLanguagesPage() {
           <tbody className="divide-y divide-slate-100">
             {languages.map((lang, idx) => (
               <tr key={lang.id} className="hover:bg-slate-50/70 transition-colors">
-                <td className="py-3.5 px-4 font-mono text-slate-400">#{idx + 1}</td>
+                <td className="py-3.5 px-4 font-mono text-slate-500">#{idx + 1}</td>
                 <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{lang.code}</td>
                 <td className="py-3.5 px-4 font-bold text-emerald-800">{lang.nativeName}</td>
                 <td className="py-3.5 px-4 text-slate-600">{lang.name}</td>
@@ -147,7 +147,7 @@ export default function CmsLanguagesPage() {
                     className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${lang.isActive ? 'bg-emerald-600 justify-end' : 'bg-slate-300 justify-start'} ${lang.isDefault ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
                     <div className="w-4 h-4 rounded-full bg-white shadow-md"></div>
                   </button>
-                  <span className={`ml-2 text-[11px] font-semibold ${lang.isActive ? 'text-emerald-700' : 'text-slate-400'}`}>
+                  <span className={`ml-2 text-[12px] font-semibold ${lang.isActive ? 'text-emerald-700' : 'text-slate-500'}`}>
                     {lang.isActive ? 'Đang hoạt động' : 'Tạm ẩn'}
                   </span>
                 </td>

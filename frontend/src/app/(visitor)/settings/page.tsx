@@ -7,7 +7,7 @@ import { usePlayerStore } from '@/stores/playerStore';
 import { getDeviceId } from '@/stores/playerStore';
 import { apiUrl } from '@/services/api';
 import {
-  Settings, Globe, Gauge, Shield, RefreshCw, Trash2, Check, Sliders,
+  Settings, Globe, Shield, RefreshCw, Trash2, Check, Sliders, Gauge,
 } from 'lucide-react';
 
 export default function VisitorSettingsPage() {
@@ -44,7 +44,7 @@ export default function VisitorSettingsPage() {
     localStorage.removeItem('seminar.favorites');
     localStorage.removeItem('seminar.cooldowns');
     localStorage.removeItem('seminar.offline.downloaded');
-    setStatus('Đã xóa toàn bộ dữ liệu ẩn danh khỏi thiết bị!');
+    setStatus('Đã xóa toàn bộ dữ liệu ẩn danh khỏi thiết bị.');
   }
 
   async function handleConsentChange(value: boolean) {
@@ -59,114 +59,181 @@ export default function VisitorSettingsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50/60 pb-28 pt-4 md:pt-8">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-6">
-          <h1 className="text-xl md:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
-            <Settings className="w-6 h-6 text-emerald-600" /> Cài đặt trải nghiệm
+    <div className="min-h-screen pb-28 pt-6 md:pt-10">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <header className="rise-in mb-6 max-w-2xl">
+          <p className="eyebrow">
+            <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+            Cá nhân hóa trải nghiệm
+          </p>
+          <h1 className="mt-2 font-display text-[2rem] font-semibold leading-[1.1] tracking-tight text-slate-900 md:text-[2.6rem]">
+            Cài đặt trải nghiệm
           </h1>
-        </div>
+          <p className="page-lede mt-2">
+            Điều chỉnh ngôn ngữ, tốc độ đọc và độ nhạy GPS. Mọi cài đặt chỉ lưu trên thiết bị này.
+          </p>
+        </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-          {/* Language & TTS */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-6">
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-              <Globe className="w-4 h-4 text-emerald-600" /> Ngôn ngữ & Tốc độ TTS
-            </h2>
+        <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2">
+          <section className="surface-card space-y-6 p-5 md:p-6" aria-labelledby="settings-language">
+            <div>
+              <p className="section-kicker">Giọng đọc</p>
+              <h2 id="settings-language" className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900">
+                <Globe className="h-4 w-4 text-emerald-700" aria-hidden="true" /> Ngôn ngữ &amp; tốc độ
+              </h2>
+            </div>
+
             <div className="grid grid-cols-2 gap-2.5">
               {languages.map((lang) => {
                 const isSelected = currentLang === lang.code;
                 return (
-                  <button key={lang.code} onClick={() => setLanguage(lang.code)} aria-pressed={isSelected}
-                    className={`flex items-center justify-between p-3 rounded-2xl border text-left transition-all ${isSelected ? 'border-emerald-500 bg-emerald-50/70 text-emerald-900 font-bold ring-2 ring-emerald-500/20' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
-                    <div>
-                      <p className="text-xs font-bold">{lang.nativeName}</p>
-                      <p className="text-[10px] text-slate-400 font-normal">{lang.name}</p>
-                    </div>
-                    {isSelected && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
+                  <button
+                    key={lang.code}
+                    type="button"
+                    onClick={() => setLanguage(lang.code)}
+                    aria-pressed={isSelected}
+                    className={`flex min-h-[58px] items-center justify-between gap-2 rounded-xl border p-3 text-left transition ${
+                      isSelected
+                        ? 'border-emerald-500 bg-emerald-50/70 text-emerald-900 ring-2 ring-emerald-500/15'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>
+                      <span className="block text-xs font-bold">{lang.nativeName}</span>
+                      <span className="block text-[12px] font-normal text-slate-500">{lang.name}</span>
+                    </span>
+                    {isSelected && <Check className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />}
                   </button>
                 );
               })}
             </div>
-            <div className="pt-4 border-t border-slate-100">
-              <div className="flex justify-between items-center mb-2">
-                <label htmlFor="tts-speed" className="text-xs font-bold text-slate-700">Tốc độ đọc TTS:</label>
-                <span className="text-xs font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">{settings.ttsSpeed.toFixed(1)}x</span>
-              </div>
-              <input id="tts-speed" type="range" min="0.8" max="1.5" step="0.1" value={settings.ttsSpeed}
-                onChange={(e) => settings.setTtsSpeed(parseFloat(e.target.value))}
-                className="w-full accent-emerald-600 cursor-pointer" />
-            </div>
-          </div>
 
-          {/* GPS & Radius */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-emerald-600" /> GPS & Geofence
-            </h2>
+            <div className="border-t border-slate-100 pt-4">
+              <div className="mb-2 flex items-center justify-between">
+                <label htmlFor="tts-speed" className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                  <Gauge className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" /> Tốc độ đọc
+                </label>
+                <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-extrabold text-emerald-800">
+                  {settings.ttsSpeed.toFixed(1)}×
+                </span>
+              </div>
+              <input
+                id="tts-speed"
+                type="range"
+                min="0.8"
+                max="1.5"
+                step="0.1"
+                value={settings.ttsSpeed}
+                onChange={(e) => settings.setTtsSpeed(parseFloat(e.target.value))}
+                className="h-2 w-full cursor-pointer accent-emerald-700"
+              />
+            </div>
+          </section>
+
+          <section className="surface-card space-y-4 p-5 md:p-6" aria-labelledby="settings-gps">
             <div>
-              <label htmlFor="gps-mode" className="text-xs font-bold text-slate-700 block mb-1">Độ nhạy GPS</label>
-              <select id="gps-mode" value={settings.gpsMode} onChange={(e) => settings.setGpsMode(e.target.value as any)}
-                className="w-full rounded-xl border px-3 py-2 text-sm">
-                <option value="SAVER">Tiết kiệm pin (15s, 80m)</option>
-                <option value="BALANCED">Cân bằng (5s, 50m)</option>
-                <option value="ACCURATE">Chính xác cao (2s, 30m)</option>
+              <p className="section-kicker">Định vị</p>
+              <h2 id="settings-gps" className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900">
+                <Sliders className="h-4 w-4 text-emerald-700" aria-hidden="true" /> GPS &amp; vùng kích hoạt
+              </h2>
+            </div>
+
+            <div>
+              <label htmlFor="gps-mode" className="field-label">Độ nhạy GPS</label>
+              <select
+                id="gps-mode"
+                value={settings.gpsMode}
+                onChange={(e) => settings.setGpsMode(e.target.value as 'SAVER' | 'BALANCED' | 'ACCURATE')}
+                className="field"
+              >
+                <option value="SAVER">Tiết kiệm pin (15 giây, 80m)</option>
+                <option value="BALANCED">Cân bằng (5 giây, 50m)</option>
+                <option value="ACCURATE">Chính xác cao (2 giây, 30m)</option>
               </select>
             </div>
+
             <div>
-              <label htmlFor="radius-multiplier" className="text-xs font-bold text-slate-700 block mb-1">Hệ số bán kính</label>
-              <select id="radius-multiplier" value={settings.radiusMultiplier} onChange={(e) => settings.setRadiusMultiplier(parseFloat(e.target.value))}
-                className="w-full rounded-xl border px-3 py-2 text-sm">
-                <option value={0.5}>×0.5</option>
-                <option value={1.0}>×1.0</option>
-                <option value={1.5}>×1.5</option>
+              <label htmlFor="radius-multiplier" className="field-label">Hệ số bán kính</label>
+              <select
+                id="radius-multiplier"
+                value={settings.radiusMultiplier}
+                onChange={(e) => settings.setRadiusMultiplier(parseFloat(e.target.value))}
+                className="field"
+              >
+                <option value={0.5}>×0.5 — kích hoạt sát điểm</option>
+                <option value={1.0}>×1.0 — mặc định</option>
+                <option value={1.5}>×1.5 — kích hoạt sớm</option>
               </select>
             </div>
-            <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100">
+
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5">
               <div>
                 <p className="text-xs font-bold text-slate-800">Tự động phát</p>
-                <p className="text-[11px] text-slate-500">GPS không tự phát khi tắt</p>
+                <p className="mt-0.5 text-[12px] text-slate-500">Phát thuyết minh khi bước vào bán kính</p>
               </div>
-              <button onClick={() => settings.setAutoPlay(!settings.autoPlay)}
-                role="switch" aria-checked={settings.autoPlay} aria-label="Tự động phát khi đến gần"
-                className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${settings.autoPlay ? 'bg-emerald-600 justify-end' : 'bg-slate-300 justify-start'}`}>
-                <div className="w-4 h-4 rounded-full bg-white shadow-xs"></div>
+              <button
+                type="button"
+                onClick={() => settings.setAutoPlay(!settings.autoPlay)}
+                role="switch"
+                aria-checked={settings.autoPlay}
+                aria-label="Tự động phát khi đến gần"
+                className={`flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                  settings.autoPlay ? 'justify-end bg-emerald-700' : 'justify-start bg-slate-300'
+                }`}
+              >
+                <span className="h-6 w-6 rounded-full bg-white shadow-sm" />
               </button>
             </div>
-          </div>
+          </section>
 
-          {/* Privacy */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4 md:col-span-2">
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-              <Shield className="w-4 h-4 text-emerald-600" /> Quyền riêng tư & Mã ẩn danh
-            </h2>
-            <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100">
+          <section className="surface-card space-y-4 p-5 md:col-span-2 md:p-6" aria-labelledby="settings-privacy">
+            <div>
+              <p className="section-kicker">Riêng tư</p>
+              <h2 id="settings-privacy" className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900">
+                <Shield className="h-4 w-4 text-emerald-700" aria-hidden="true" /> Quyền riêng tư &amp; mã ẩn danh
+              </h2>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5">
               <div>
                 <p className="text-xs font-bold text-slate-800">Gửi vị trí ẩn danh</p>
-                <p className="text-[11px] text-slate-500">Giúp cải thiện điểm tham quan</p>
+                <p className="mt-0.5 text-[12px] text-slate-500">Giúp cải thiện chất lượng điểm thuyết minh</p>
               </div>
-              <button onClick={() => void handleConsentChange(!settings.analyticsConsent)}
-                role="switch" aria-checked={settings.analyticsConsent} aria-label="Gửi vị trí ẩn danh"
-                className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${settings.analyticsConsent ? 'bg-emerald-600 justify-end' : 'bg-slate-300 justify-start'}`}>
-                <div className="w-4 h-4 rounded-full bg-white shadow-xs"></div>
+              <button
+                type="button"
+                onClick={() => void handleConsentChange(!settings.analyticsConsent)}
+                role="switch"
+                aria-checked={settings.analyticsConsent}
+                aria-label="Gửi vị trí ẩn danh"
+                className={`flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                  settings.analyticsConsent ? 'justify-end bg-emerald-700' : 'justify-start bg-slate-300'
+                }`}
+              >
+                <span className="h-6 w-6 rounded-full bg-white shadow-sm" />
               </button>
             </div>
-            <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs text-slate-600 font-mono break-all">
-              <span className="text-[10px] uppercase font-sans font-bold text-slate-400 block mb-1">Mã thiết bị ẩn danh:</span>
-              {deviceId}
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs text-slate-600">
+              <span className="mb-1 block font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
+                Mã thiết bị ẩn danh
+              </span>
+              <span className="break-all">{deviceId}</span>
             </div>
-            <div className="flex items-center gap-3 pt-1">
-              <button onClick={() => void handleResetDeviceId()}
-                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-colors">
-                <RefreshCw className="w-3.5 h-3.5" /> <span>Đổi mã mới</span>
+
+            <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+              <button type="button" onClick={() => void handleResetDeviceId()} className="btn-secondary flex-1">
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Đổi mã mới
               </button>
-              <button onClick={() => void handleDeleteData()}
-                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100 transition-colors">
-                <Trash2 className="w-3.5 h-3.5" /> <span>Xóa dữ liệu của tôi</span>
+              <button
+                type="button"
+                onClick={() => void handleDeleteData()}
+                className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Xóa dữ liệu của tôi
               </button>
             </div>
             {status && <p role="status" className="text-xs font-medium text-emerald-700">{status}</p>}
-          </div>
+          </section>
         </div>
       </div>
     </div>

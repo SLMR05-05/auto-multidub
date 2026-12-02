@@ -23,6 +23,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   hydrate: async () => {
     if (get().status === 'authenticated') return;
     if (hydratePromise) return hydratePromise;
+    if (!auth.hasSessionHint()) {
+      set({ user: null, status: 'anonymous' });
+      return;
+    }
     hydratePromise = (async () => {
       set({ status: 'loading' });
       try {
@@ -34,6 +38,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         });
       } catch {
         auth.setAccessToken(null);
+        auth.clearSessionHint();
         set({ user: null, status: 'anonymous' });
       } finally {
         hydratePromise = null;

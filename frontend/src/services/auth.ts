@@ -19,6 +19,7 @@ export interface AuthResponse {
 }
 
 let accessToken: string | null = null;
+const SESSION_HINT_KEY = 'seminar.visitor.session';
 
 export function getAccessToken() {
   return accessToken;
@@ -26,6 +27,35 @@ export function getAccessToken() {
 
 export function setAccessToken(token: string | null) {
   accessToken = token;
+}
+
+/**
+ * Anonymous visitors must never trigger a refresh call (and its 401 noise).
+ * The hint is only set after an explicit sign-in on this device.
+ *
+ * ponytail: a browser that still holds an httpOnly refresh cookie but lost
+ * localStorage (cleared data, other browser profile) starts as guest. Upgrade
+ * to a 200/401 session probe endpoint if silent SSO becomes a requirement.
+ */
+export function hasSessionHint() {
+  try {
+    return localStorage.getItem(SESSION_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setSessionHint(active: boolean) {
+  try {
+    if (active) localStorage.setItem(SESSION_HINT_KEY, '1');
+    else localStorage.removeItem(SESSION_HINT_KEY);
+  } catch {
+    // storage can be unavailable in private mode; the in-memory session still works
+  }
+}
+
+export function clearSessionHint() {
+  setSessionHint(false);
 }
 
 async function authRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -47,6 +77,7 @@ export async function register(email: string, password: string, fullName: string
     body: JSON.stringify({ email, password, fullName }),
   });
   setAccessToken(result.token);
+  setSessionHint(true);
   return result;
 }
 
@@ -56,6 +87,7 @@ export async function login(email: string, password: string) {
     body: JSON.stringify({ email, password }),
   });
   setAccessToken(result.token);
+  setSessionHint(true);
   return result;
 }
 
@@ -64,12 +96,14 @@ export async function refresh() {
     method: 'POST',
   });
   setAccessToken(result.token);
+  setSessionHint(true);
   return result;
 }
 
 export async function logout() {
   await authRequest<void>('/api/v1/auth/logout', { method: 'POST' });
   setAccessToken(null);
+  setSessionHint(false);
 }
 
 export async function getProfile() {
@@ -122,6 +156,7 @@ export async function getHistory() {
 export async function deleteAccount() {
   await authRequest<void>('/api/v1/user/account', { method: 'DELETE' });
   setAccessToken(null);
+  setSessionHint(false);
 }
 
 export async function loginWithGoogle(idToken: string) {
@@ -130,6 +165,7 @@ export async function loginWithGoogle(idToken: string) {
     body: JSON.stringify({ idToken }),
   });
   setAccessToken(result.token);
+  setSessionHint(true);
   return result;
 }
 
@@ -139,6 +175,7 @@ export async function loginWithApple(idToken: string) {
     body: JSON.stringify({ idToken }),
   });
   setAccessToken(result.token);
+  setSessionHint(true);
   return result;
 }
 
@@ -148,5 +185,6 @@ export async function loginWithFacebook(accessToken: string) {
     body: JSON.stringify({ accessToken }),
   });
   setAccessToken(result.token);
+  setSessionHint(true);
   return result;
 }

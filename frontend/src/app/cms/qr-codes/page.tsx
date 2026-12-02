@@ -304,7 +304,7 @@ export default function CmsQrCodeStudioPage() {
             <QrIcon className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
             Quản lý Mã QR
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-sm text-slate-500 dark:text-slate-500 mt-1">
             Tạo và quản lý mã QR điểm tham quan du lịch tại Quận 4.
           </p>
         </div>
@@ -338,7 +338,7 @@ export default function CmsQrCodeStudioPage() {
           </div>
           <div>
             <div className="text-2xl font-bold text-slate-800 dark:text-slate-100">{qrCodes.length}</div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng số mã QR</div>
+            <div className="text-xs text-slate-500 dark:text-slate-500 font-medium">Tổng số mã QR</div>
           </div>
         </div>
 
@@ -348,7 +348,7 @@ export default function CmsQrCodeStudioPage() {
           </div>
           <div>
             <div className="text-2xl font-bold text-slate-800 dark:text-slate-100">{totalScans.toLocaleString()}</div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng lượt quét</div>
+            <div className="text-xs text-slate-500 dark:text-slate-500 font-medium">Tổng lượt quét</div>
           </div>
         </div>
 
@@ -358,7 +358,7 @@ export default function CmsQrCodeStudioPage() {
           </div>
           <div>
             <div className="text-2xl font-bold text-slate-800 dark:text-slate-100">100% Offline</div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Hỗ trợ quét ngoại tuyến</div>
+            <div className="text-xs text-slate-500 dark:text-slate-500 font-medium">Hỗ trợ quét ngoại tuyến</div>
           </div>
         </div>
       </div>
@@ -372,7 +372,7 @@ export default function CmsQrCodeStudioPage() {
             {/* Top row: Search input & View switcher */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
                 <input
                   type="text"
                   placeholder="Tìm kiếm mã QR, địa điểm, trạm buýt..."
@@ -390,7 +390,7 @@ export default function CmsQrCodeStudioPage() {
                   className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
                     viewMode === 'grid'
                       ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      : 'text-slate-600 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                   title="Chế độ lưới"
                 >
@@ -403,7 +403,7 @@ export default function CmsQrCodeStudioPage() {
                   className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
                     viewMode === 'table'
                       ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      : 'text-slate-600 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                   title="Chế độ danh sách"
                 >
@@ -483,7 +483,7 @@ export default function CmsQrCodeStudioPage() {
             </div>
 
             {/* Results Counter */}
-            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
+            <div className="flex items-center justify-between text-[12px] text-slate-500 dark:text-slate-500 pt-0.5">
               <span>
                 Tìm thấy <strong className="text-slate-700 dark:text-slate-200 font-semibold">{filteredQrCodes.length}</strong> / {qrCodes.length} mã QR
               </span>
@@ -493,13 +493,13 @@ export default function CmsQrCodeStudioPage() {
           {/* Scrollable Container for List or Grid */}
           <div className="max-h-[calc(100vh-270px)] lg:max-h-[660px] overflow-y-auto pr-1">
             {loading && (
-              <div className="p-12 text-center text-slate-400 text-xs bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+              <div className="p-12 text-center text-slate-500 text-xs bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
                 Đang tải dữ liệu mã QR...
               </div>
             )}
 
             {!loading && filteredQrCodes.length === 0 && (
-              <div className="p-12 text-center text-slate-400 text-xs bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
+              <div className="p-12 text-center text-slate-500 text-xs bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
                 Không tìm thấy mã QR nào khớp với bộ lọc hiện tại.
               </div>
             )}
@@ -513,7 +513,7 @@ export default function CmsQrCodeStudioPage() {
                     <div
                       key={qr.id}
                       onClick={() => setSelectedQr(qr)}
-                      className={`p-4 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between relative ${
+                      className={`p-4 rounded-2xl border cursor-pointer transition flex flex-col justify-between relative ${
                         isSelected
                           ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-500 shadow-md ring-2 ring-emerald-500/30'
                           : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-xs'
@@ -532,7 +532,7 @@ export default function CmsQrCodeStudioPage() {
                               e.stopPropagation();
                               toggleQrStatus(qr.id);
                             }}
-                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full transition ${
+                            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full transition ${
                               qr.isActive
                                 ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-300'
                                 : 'bg-rose-100 text-rose-800 hover:bg-rose-200 dark:bg-rose-950 dark:text-rose-300'
@@ -552,14 +552,14 @@ export default function CmsQrCodeStudioPage() {
                               {qr.poi?.name || 'Chưa gắn POI'}
                             </h3>
                             {qr.busStop && (
-                              <div className="text-[11px] text-blue-600 dark:text-blue-400 flex items-center gap-1 mt-0.5 truncate">
+                              <div className="text-[12px] text-blue-600 dark:text-blue-400 flex items-center gap-1 mt-0.5 truncate">
                                 <Bus className="w-3 h-3 flex-shrink-0" />
                                 <span>{qr.busStop.name}</span>
                               </div>
                             )}
                             {qr.label && (
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-1 flex items-center gap-1">
-                                <MapPin className="w-3 h-3 flex-shrink-0 text-slate-400" />
+                              <p className="text-[12px] text-slate-500 dark:text-slate-500 mt-1 line-clamp-1 flex items-center gap-1">
+                                <MapPin className="w-3 h-3 flex-shrink-0 text-slate-500" />
                                 <span>{qr.label}</span>
                               </p>
                             )}
@@ -569,7 +569,7 @@ export default function CmsQrCodeStudioPage() {
 
                       {/* Card Footer: Scans & Action Buttons */}
                       <div className="flex items-center justify-between text-xs text-slate-500 pt-3 mt-3 border-t border-slate-100 dark:border-slate-800">
-                        <span className="flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300 text-[11px]">
+                        <span className="flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300 text-[12px]">
                           <BarChart2 className="w-3.5 h-3.5 text-blue-600" />
                           {qr.scanCount.toLocaleString()} lượt
                         </span>
@@ -587,7 +587,7 @@ export default function CmsQrCodeStudioPage() {
                           <button
                             type="button"
                             onClick={() => setSelectedQr(qr)}
-                            className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition ${
+                            className={`px-2.5 py-1 text-[12px] font-semibold rounded-lg transition ${
                               isSelected
                                 ? 'bg-emerald-600 text-white'
                                 : 'bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
@@ -599,7 +599,7 @@ export default function CmsQrCodeStudioPage() {
                           <button
                             type="button"
                             onClick={() => handleDeleteQr(qr.id, qr.code)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
+                            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
                             title="Xóa mã QR"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -617,7 +617,7 @@ export default function CmsQrCodeStudioPage() {
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-slate-50/80 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 text-xs uppercase font-semibold border-b border-slate-200 dark:border-slate-700">
+                    <thead className="bg-slate-50/80 dark:bg-slate-800/60 text-slate-600 dark:text-slate-500 text-xs uppercase font-semibold border-b border-slate-200 dark:border-slate-700">
                       <tr>
                         <th className="py-3 px-3.5">Mã QR</th>
                         <th className="py-3 px-3.5">Điểm tham quan (POI)</th>
@@ -648,17 +648,17 @@ export default function CmsQrCodeStudioPage() {
                             <td className="py-3 px-3.5">
                               <div className="font-bold text-slate-800 dark:text-slate-100 line-clamp-1">{qr.poi?.name || 'Chưa gắn'}</div>
                               {qr.label && (
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">{qr.label}</div>
+                                <div className="text-[12px] text-slate-500 dark:text-slate-500 mt-0.5 line-clamp-1">{qr.label}</div>
                               )}
                             </td>
                             <td className="py-3 px-3.5">
                               {qr.busStop ? (
-                                <span className="text-[11px] text-blue-600 dark:text-blue-400 font-medium flex items-center gap-1">
+                                <span className="text-[12px] text-blue-600 dark:text-blue-400 font-medium flex items-center gap-1">
                                   <Bus className="w-3 h-3" />
                                   {qr.busStop.name}
                                 </span>
                               ) : (
-                                <span className="text-slate-400 text-[11px]">—</span>
+                                <span className="text-slate-500 text-[12px]">—</span>
                               )}
                             </td>
                             <td className="py-3 px-3.5 text-center font-bold text-slate-700 dark:text-slate-300">
@@ -668,7 +668,7 @@ export default function CmsQrCodeStudioPage() {
                               <button
                                 type="button"
                                 onClick={() => toggleQrStatus(qr.id)}
-                                className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold transition inline-flex items-center gap-1 ${
+                                className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold transition inline-flex items-center gap-1 ${
                                   qr.isActive
                                     ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-300'
                                     : 'bg-rose-100 text-rose-800 hover:bg-rose-200 dark:bg-rose-950 dark:text-rose-300'
@@ -690,14 +690,14 @@ export default function CmsQrCodeStudioPage() {
                                 <button
                                   type="button"
                                   onClick={() => setSelectedQr(qr)}
-                                  className="px-2 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-600 hover:text-white text-slate-700 dark:text-slate-300 rounded transition text-[11px] font-medium"
+                                  className="px-2 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-600 hover:text-white text-slate-700 dark:text-slate-300 rounded transition text-[12px] font-medium"
                                 >
                                   Chi tiết
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteQr(qr.id, qr.code)}
-                                  className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded"
+                                  className="p-1 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded"
                                   title="Xóa mã QR"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -739,7 +739,7 @@ export default function CmsQrCodeStudioPage() {
                       className="w-48 h-48 mx-auto object-contain"
                     />
                   ) : (
-                    <div className="w-48 h-48 flex items-center justify-center bg-slate-50 text-slate-400 text-xs animate-pulse">
+                    <div className="w-48 h-48 flex items-center justify-center bg-slate-50 text-slate-500 text-xs animate-pulse">
                       Đang tải ảnh mã QR...
                     </div>
                   )}
@@ -784,7 +784,7 @@ export default function CmsQrCodeStudioPage() {
                   <button
                     type="button"
                     onClick={() => toggleQrStatus(selectedQr.id)}
-                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full transition ${
+                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full transition ${
                       selectedQr.isActive
                         ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-300'
                         : 'bg-rose-100 text-rose-800 hover:bg-rose-200 dark:bg-rose-950 dark:text-rose-300'
@@ -848,7 +848,7 @@ export default function CmsQrCodeStudioPage() {
               </div>
             </div>
           ) : (
-            <div className="p-12 text-center text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+            <div className="p-12 text-center text-slate-500 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
               Chọn một mã QR từ danh sách để xem chi tiết.
             </div>
           )}
@@ -867,7 +867,7 @@ export default function CmsQrCodeStudioPage() {
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg"
+                className="text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg"
               >
                 <X className="w-5 h-5" />
               </button>

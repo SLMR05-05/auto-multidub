@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 const ADMIN = { email: 'admin@e2e.local', password: 'E2eTest123!' };
 const VISITOR = { email: 'visitor@e2e.local', password: 'Visitor123!' };
 
-const VISITOR_ROUTES = ['/settings', '/tours', '/offline', '/profile', '/assistant', '/qr'];
+const VISITOR_ROUTES = ['/', '/list', '/settings', '/tours', '/offline', '/profile', '/assistant', '/qr'];
 const CMS_ROUTES = [
   '/cms/dashboard',
   '/cms/analytics/heatmap',

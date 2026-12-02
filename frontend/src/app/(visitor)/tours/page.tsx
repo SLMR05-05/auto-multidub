@@ -2,17 +2,7 @@
 
 import { VisitorCatalogContent } from '@/components/visitor/VisitorCatalog';
 import type { VisitorCatalog } from '@/services/visitorCatalog';
-import {
-  Compass,
-  Clock,
-  MapPin,
-  ChevronRight,
-  Play,
-  Navigation,
-  Sparkles,
-  Route,
-  CheckCircle2,
-} from 'lucide-react';
+import { Compass, Clock, MapPin, ChevronRight, Play, Route } from 'lucide-react';
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePlayerStore } from '@/stores/playerStore';
@@ -28,45 +18,40 @@ function ToursPageContent({ tours }: VisitorCatalog) {
   const routeTour = tours.find((tour) => tour.id === routeTourId) ?? null;
 
   return (
-    <div className="min-h-screen bg-slate-50/60 pb-28 pt-4 md:pt-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header Section */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-600 mb-1">
-              <Compass className="w-4 h-4" />
-              <span>Hành trình khám phá trọn vẹn</span>
-            </div>
-            <h1 className="text-xl md:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
-              Tuyến Tour tham quan theo chủ đề
+    <div className="min-h-screen pb-28 pt-6 md:pt-10">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <header className="rise-in mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+          <div className="max-w-2xl">
+            <p className="eyebrow">
+              <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+              Hành trình khám phá trọn vẹn
+            </p>
+            <h1 className="mt-2 font-display text-[2rem] font-semibold leading-[1.1] tracking-tight text-slate-900 md:text-[2.75rem]">
+              Tuyến tour theo chủ đề
             </h1>
-            <p className="text-xs md:text-sm text-slate-500 mt-1">
-              Các lộ trình nối tuyến tối ưu với thuyết minh GPS tự động tuần tự qua từng trạm dừng
+            <p className="page-lede mt-2 max-w-xl">
+              Lộ trình nối tuyến tối ưu, thuyết minh GPS tự động lần lượt qua từng trạm dừng.
             </p>
           </div>
 
-          {/* Stats pill on desktop */}
-          <div className="hidden md:flex items-center gap-3 text-xs text-slate-600">
-            <span className="bg-white px-3.5 py-2 rounded-2xl border border-slate-200/80 shadow-xs font-medium">
-              🧭 <strong className="text-slate-900">{tours.length}</strong> Tuyến tour sẵn sàng
-            </span>
-          </div>
-        </div>
+          <span className="chip">
+            <Route className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+            <strong className="text-slate-900">{tours.length}</strong> tuyến sẵn sàng
+          </span>
+        </header>
 
-        {/* Tour Cards Grid (Mobile: 1 col, Desktop: 2-3 cols) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-          {tours.map((tour) => {
-            const stopCount = tour.pois?.length || 0;
-            const firstPoiId = tour.pois?.[0]?.poi.id;
+        {tours.length > 0 ? (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+            {tours.map((tour) => {
+              const stopCount = tour.pois?.length || 0;
+              const firstPoiId = tour.pois?.[0]?.poi.id;
 
-            return (
-              <div
-                key={tour.id}
-                className="bg-white rounded-3xl overflow-hidden border border-slate-200/80 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between group"
-              >
-                <div>
-                  {/* Banner Image */}
-                  <div className="relative h-44 sm:h-48 bg-slate-900 overflow-hidden">
+              return (
+                <article
+                  key={tour.id}
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-soft transition duration-200 hover:-translate-y-0.5 hover:shadow-lift"
+                >
+                  <div className="relative h-44 overflow-hidden bg-[#12231e] sm:h-48">
                     {tour.coverImageUrl ? (
                       <img
                         src={tour.coverImageUrl}
@@ -74,108 +59,104 @@ function ToursPageContent({ tours }: VisitorCatalog) {
                         width={800}
                         height={450}
                         loading="lazy"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                       />
                     ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-emerald-700 via-slate-800 to-slate-950 flex items-center justify-center">
-                        <MapPin aria-hidden="true" className="w-10 h-10 text-emerald-300/70" />
+                      <div className="visitor-hero flex h-full w-full items-center justify-center">
+                        <Route aria-hidden="true" className="h-10 w-10 text-emerald-300/70" />
                       </div>
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-transparent"></div>
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0d1f1a]/90 via-[#0d1f1a]/20 to-transparent" />
 
-                    <div className="absolute top-3 left-3">
-                      <span className="px-2.5 py-1 rounded-full bg-emerald-600/90 backdrop-blur-xs text-white text-[10px] font-bold uppercase tracking-wider shadow">
-                        Tour chủ đề
-                      </span>
-                    </div>
+                    <span className="absolute left-3 top-3 rounded-full bg-emerald-300 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0d1f1a]">
+                      Tour chủ đề
+                    </span>
 
                     <div className="absolute bottom-3 left-4 right-4">
-                      <div className="flex items-center gap-3 text-emerald-300 text-[11px] font-semibold mb-1">
-                        
+                      <div className="mb-1 flex flex-wrap items-center gap-3 text-[12px] font-semibold text-emerald-200">
                         <span className="flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5" /> {stopCount} trạm dừng
+                          <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> {stopCount} trạm dừng
                         </span>
+                        {tour.estimatedMinutes ? (
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {tour.estimatedMinutes} phút
+                          </span>
+                        ) : null}
                       </div>
-                      <h3 className="font-bold text-base md:text-lg text-white drop-shadow-xs">
-                        {tour.name}
-                      </h3>
+                      <h2 className="font-display text-lg font-semibold text-white md:text-xl">{tour.name}</h2>
                     </div>
                   </div>
 
-                  {/* Description */}
-                  <div className="p-5 md:p-6 pb-2">
-                    <p className="text-xs md:text-sm text-slate-600 leading-relaxed mb-4">
-                      {tour.description}
-                    </p>
+                  <div className="flex flex-1 flex-col p-5 md:p-6">
+                    <p className="mb-4 line-clamp-2 text-[13px] leading-relaxed text-slate-600">{tour.description}</p>
 
-                    {/* Waypoints Sequence List */}
-                    <div className="space-y-2 mb-4">
-                      <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-                        <span>Lộ trình các trạm dừng:</span>
-                        <span className="text-[10px] text-emerald-600 font-semibold lowercase">
-                          tự động nối tuyến
-                        </span>
-                      </div>
+                    <div className="mb-3 flex items-center justify-between text-[12px] font-bold uppercase tracking-[0.12em] text-slate-500">
+                      <span>Lộ trình</span>
+                      <span className="font-semibold normal-case tracking-normal text-emerald-700">Tự động nối tuyến</span>
+                    </div>
 
-                      <div className="space-y-2 relative before:absolute before:left-3 before:top-3 before:bottom-3 before:w-0.5 before:bg-emerald-100">
-                        {tour.pois?.map((item, idx) => (
-                          <div
-                            key={item.poi.id}
-                            className="relative flex items-center gap-3 p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100/80 transition-colors border border-slate-100 group/stop"
-                          >
-                            <span className="w-6 h-6 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0 z-10 shadow-xs">
-                              {idx + 1}
+                    <ol className="relative mb-5 space-y-1.5 before:absolute before:bottom-3 before:left-3 before:top-3 before:w-px before:bg-slate-200">
+                      {tour.pois?.map((item, idx) => (
+                        <li
+                          key={item.poi.id}
+                          className="group/stop relative flex items-center gap-3 rounded-xl border border-transparent p-2 transition-colors hover:border-slate-100 hover:bg-slate-50"
+                        >
+                          <span className="z-10 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-[11px] font-bold text-white">
+                            {idx + 1}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-xs font-semibold text-slate-900 transition-colors group-hover/stop:text-emerald-800">
+                              {item.poi.name}
                             </span>
-                            <div className="flex-1 min-w-0">
-                              <p className="font-bold text-xs text-slate-900 truncate group-hover/stop:text-emerald-700 transition-colors">
-                                {item.poi.name}
-                              </p>
-                              <p className="text-[10px] text-slate-500">
-                                {item.poi.ward?.name} • Bán kính {item.poi.radiusMeters}m
-                              </p>
-                            </div>
-                            <button
-                              onClick={() => playPoi(item.poi, true)}
-                              className="p-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-700 text-xs font-semibold transition-colors"
-                              title="Nghe điểm này"
-                            >
-                              <Play className="w-3.5 h-3.5 fill-current" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
+                            <span className="block text-[12px] text-slate-500">
+                              {item.poi.ward?.name} · Bán kính {item.poi.radiusMeters}m
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => playPoi(item.poi, true)}
+                            className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-700 hover:text-white"
+                            title="Nghe điểm này"
+                            aria-label={`Nghe thuyết minh ${item.poi.name}`}
+                          >
+                            <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+
+                    <div className="mt-auto flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setRouteTourId(tour.id)}
+                        className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-emerald-200 px-3 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-50"
+                      >
+                        <Route className="h-4 w-4" aria-hidden="true" /> Lộ trình
+                      </button>
+                      <Link
+                        href={`/poi/${firstPoiId || 1}`}
+                        className="flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 text-xs font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-800 active:translate-y-0"
+                      >
+                        Bắt đầu tour
+                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      </Link>
                     </div>
                   </div>
-                </div>
-
-                {/* Tour Start CTA */}
-                <div className="p-5 md:p-6 pt-0 flex gap-2">
-                  <button
-                    onClick={() => setRouteTourId(tour.id)}
-                    className="flex items-center justify-center gap-1.5 px-3 py-3 rounded-2xl border border-emerald-200 text-emerald-700 font-bold text-xs hover:bg-emerald-50 transition-colors"
-                  >
-                    <Route className="w-4 h-4" /> Lộ trình
-                  </button>
-                  <Link
-                    href={`/poi/${firstPoiId || 1}`}
-                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 active:scale-98 transition-all"
-                  >
-                    <span>Bắt đầu hành trình Tour</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </Link>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {tours.length === 0 && (
-          <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center">
-            <Route className="mx-auto h-8 w-8 text-slate-400" />
-            <p className="mt-3 text-sm font-semibold text-slate-700">Chưa có tuyến tour nào được công bố.</p>
-            <p className="mt-1 text-xs text-slate-500">Khám phá bản đồ để nghe thuyết minh tại từng điểm tham quan.</p>
-            <Link href="/" className="mt-4 inline-flex items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700">
-              Mở bản đồ <ChevronRight className="h-4 w-4" />
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="surface-card px-6 py-16 text-center">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-500">
+              <Route className="h-7 w-7" aria-hidden="true" />
+            </span>
+            <h2 className="mt-4 text-lg font-bold text-slate-900">Chưa có tuyến tour nào</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Khám phá bản đồ để nghe thuyết minh tại từng điểm tham quan.
+            </p>
+            <Link href="/" className="btn-primary mt-5">
+              Mở bản đồ <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         )}

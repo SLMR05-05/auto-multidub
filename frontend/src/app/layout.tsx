@@ -9,14 +9,14 @@ export const metadata: Metadata = {
     icon: "/favicon.ico",
   },
   openGraph: {
-    images: [{ url: "/share.jpg" }],
+    images: [{ url: "/icon-512.png" }],
   },
-  themeColor: "#f8fafc",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#f7f4ec",
 };
 
 export default function RootLayout({
@@ -25,29 +25,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" data-type="software" data-radius="soft" data-buttons="solid|pill|tonal|arrow" data-motion>
+    <html lang="vi" data-type="software" data-radius="soft" data-buttons="solid|pill|tonal|arrow" data-motion data-scroll-behavior="smooth">
       <head>
         <meta name="page-type" content="software" />
         <meta name="site-kind" content="software" />
-        <link rel="preconnect" href="https://unpkg.com" />
-        <link
-          rel="stylesheet"
-          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
-          crossOrigin=""
-        />
-        <link
-          rel="stylesheet"
-          href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"
-          crossOrigin=""
-        />
-        <link
-          rel="stylesheet"
-          href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"
-          crossOrigin=""
-        />
+        <link rel="preload" href="/fonts/be-vietnam-pro-vi-400.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/be-vietnam-pro-vi-600.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/lora-vi-600.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="stylesheet" href="/vendor/leaflet.css" />
+        <link rel="stylesheet" href="/vendor/leaflet-markercluster-default.css" />
       </head>
-      <body className="antialiased min-h-screen flex flex-col bg-slate-50 text-slate-900 selection:bg-emerald-500 selection:text-white">
+      <body className="antialiased min-h-screen flex flex-col font-sans text-slate-900">
         {children}
       </body>
     </html>

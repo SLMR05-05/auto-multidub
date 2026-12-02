@@ -16,7 +16,7 @@ const VisitorLeafletMap = dynamic<VisitorLeafletMapProps>(
     loading: () => (
       <div className="w-full h-[calc(100vh-4rem)] md:h-full bg-slate-900 flex flex-col items-center justify-center text-white space-y-3">
         <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-xs text-slate-400">Đang khởi tạo bản đồ số Quận 4…</p>
+        <p className="text-xs text-white/60">Đang khởi tạo bản đồ số Quận 4…</p>
       </div>
     ),
   }

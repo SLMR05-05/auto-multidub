@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAssistantStore } from '@/stores/assistantStore';
 import { useLanguageStore } from '@/stores/languageStore';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
@@ -14,13 +14,10 @@ import {
   Languages,
   MessageSquare,
   ArrowRightLeft,
-  VolumeX,
-  Compass,
-  CheckCircle2,
-  HelpCircle,
   ChevronRight,
   Bot,
   User,
+  Upload,
 } from 'lucide-react';
 
 export default function AssistantPage() {
@@ -48,11 +45,13 @@ export default function AssistantPage() {
   const { currentLang } = useLanguageStore();
   const speech = useSpeechRecognition(currentLang);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    const container = messagesContainerRef.current;
+    if (container) container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+  }, [messages, isThinking]);
 
   const handleSendText = () => {
     if (!inputText.trim()) return;
@@ -69,7 +68,6 @@ export default function AssistantPage() {
     }
   };
 
-  // Sync recognized speech into input box
   useEffect(() => {
     if (speech.transcript) setInputText(speech.transcript);
   }, [speech.transcript]);
@@ -94,206 +92,244 @@ export default function AssistantPage() {
     { title: 'Điểm tham quan gần đây', prompt: 'Quanh vị trí của tôi có điểm tham quan nào trong bán kính 500m?' },
   ];
 
-  return (
-    <div className="min-h-screen bg-slate-900 text-white pb-28 pt-2 md:pt-6">
-      <h1 className="sr-only">Trợ lý Voice AI</h1>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Top Header with Mode Switcher */}
-        <header className="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 pb-4 mb-4 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-1 rounded-2xl border border-slate-700 bg-slate-800/90 p-1">
-            <button
-              onClick={() => setActiveTab('CHAT')}
-              className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-bold transition-all sm:text-xs ${
-                activeTab === 'CHAT'
-                  ? 'bg-emerald-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">Hỏi đáp Voice AI</span>
-            </button>
+  const quickPhrases = [
+    'Xin chào, món này bao nhiêu tiền một phần?',
+    'Làm ơn cho tôi hỏi đường đi Bến Nhà Rồng?',
+    'Xe buýt mấy giờ có chuyến kế tiếp?',
+    'Chùa Vĩnh Hội mở cửa đến mấy giờ?',
+    'Cho tôi xin hóa đơn thanh toán.',
+    'Quanh đây có nhà vệ sinh công cộng không?',
+  ];
 
-            <button
-              onClick={() => setActiveTab('TRANSLATE')}
-              className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-bold transition-all sm:text-xs ${
-                activeTab === 'TRANSLATE'
-                  ? 'bg-emerald-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Languages className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">Dịch đàm thoại 2 chiều</span>
-            </button>
+  return (
+    <div className="min-h-screen pb-28 pt-6 md:pt-10">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <header className="rise-in mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div className="max-w-2xl">
+            <p className="eyebrow">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              Hướng dẫn viên AI · Quận 4
+            </p>
+            <h1 className="mt-2 font-display text-[2rem] font-semibold leading-[1.1] tracking-tight text-slate-900 md:text-[2.5rem]">
+              Trợ lý Voice AI
+            </h1>
+            <p className="page-lede mt-2 max-w-xl">
+              Hỏi về lịch sử, văn hóa, ẩm thực hoặc đường đi. Trợ lý trả lời bằng giọng nói và văn bản — không cần tài khoản.
+            </p>
           </div>
 
-          {activeTab === 'CHAT' && (
-            <button
-              onClick={clearConversation}
-              aria-label="Xóa cuộc trò chuyện"
-              className="shrink-0 rounded-xl p-2.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-rose-400"
-              title="Xóa cuộc trò chuyện"
-            >
-              <Trash2 className="w-4 h-4" aria-hidden="true" />
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            <div className="flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Chế độ trợ lý">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'CHAT'}
+                onClick={() => setActiveTab('CHAT')}
+                className={`flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors ${
+                  activeTab === 'CHAT' ? 'bg-emerald-700 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                Hỏi đáp
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'TRANSLATE'}
+                onClick={() => setActiveTab('TRANSLATE')}
+                className={`flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors ${
+                  activeTab === 'TRANSLATE' ? 'bg-emerald-700 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Languages className="h-3.5 w-3.5" aria-hidden="true" />
+                Phiên dịch
+              </button>
+            </div>
+
+            {activeTab === 'CHAT' && (
+              <button
+                type="button"
+                onClick={clearConversation}
+                aria-label="Xóa cuộc trò chuyện"
+                className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                title="Xóa cuộc trò chuyện"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </header>
 
-        {/* Tab 1: Voice AI Travel Companion */}
         {activeTab === 'CHAT' && (
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-            {/* Desktop Left Sidebar: Prompts & Persona Info (4 cols) */}
-            <div className="hidden md:flex md:col-span-4 flex-col space-y-4">
-              {/* Persona Card */}
-              <div className="bg-slate-800/80 rounded-3xl p-5 border border-slate-700 space-y-3">
+          <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-12">
+            <aside className="hidden flex-col gap-4 md:col-span-4 md:flex">
+              <div className="visitor-hero rounded-2xl border border-emerald-900/40 p-5 text-white shadow-soft">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-md">
-                    <Bot className="w-6 h-6 text-white" />
-                  </div>
+                  <span className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-500 text-[#0d1f1a]">
+                    <Bot className="h-6 w-6" aria-hidden="true" />
+                  </span>
                   <div>
-                    <h3 className="font-bold text-sm text-white">Hướng dẫn viên AI Quận 4</h3>
-                    <p className="text-[11px] text-emerald-400 flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <h2 className="text-sm font-bold text-white">Hướng dẫn viên AI Quận 4</h2>
+                    <p className="flex items-center gap-1 text-[12px] text-emerald-300">
+                      <span className={`h-2 w-2 rounded-full bg-emerald-400 ${isThinking ? 'animate-pulse' : ''}`} />
                       Trợ lý giọng nói trực tuyến
                     </p>
                   </div>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Được huấn luyện sâu với dữ liệu lịch sử, văn hóa, ẩm thực và lộ trình xe buýt 3 phường Khánh Hội, Vĩnh Hội, Xóm Chiếu.
+                <p className="mt-3 text-xs leading-relaxed text-white/60">
+                  Được huấn luyện với dữ liệu lịch sử, văn hóa, ẩm thực và lộ trình xe buýt của ba phường Khánh Hội, Vĩnh Hội, Xóm Chiếu.
                 </p>
               </div>
 
-              {/* Suggested Topics Card */}
-              <div className="bg-slate-800/80 rounded-3xl p-5 border border-slate-700 space-y-3">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-                  Chủ đề thường hỏi:
-                </span>
-                <div className="space-y-2">
-                  {topicPrompts.map((topic, idx) => (
+              <div className="surface-card p-5">
+                <h2 className="section-kicker">Chủ đề thường hỏi</h2>
+                <div className="mt-3 space-y-1.5">
+                  {topicPrompts.map((topic) => (
                     <button
-                      key={idx}
+                      key={topic.title}
+                      type="button"
                       onClick={() => sendMessage(topic.prompt)}
-                      className="w-full text-left p-3 rounded-2xl bg-slate-900/60 hover:bg-slate-900 text-slate-200 hover:text-white border border-slate-800 hover:border-emerald-500/50 transition-all text-xs flex items-center justify-between group"
+                      className="group flex w-full items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-900"
                     >
                       <span className="truncate">{topic.title}</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all shrink-0" />
+                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-700" aria-hidden="true" />
                     </button>
                   ))}
                 </div>
               </div>
-            </div>
 
-            {/* Right Chat Area (8 cols on md, 12 cols on mobile) */}
-            <div className="md:col-span-8 bg-slate-800/50 rounded-3xl border border-slate-800 p-4 sm:p-6 flex flex-col h-[650px] shadow-xl">
-              {/* Chat Messages Feed */}
-              <div className="flex-1 overflow-y-auto space-y-4 pr-2 scrollbar-thin">
+              <p className="px-1 text-[12px] leading-relaxed text-slate-500">
+                Trợ lý có thể mắc lỗi. Hãy kiểm tra thông tin quan trọng trước khi sử dụng.
+              </p>
+            </aside>
+
+            <section className="surface-card flex h-[52dvh] min-h-[360px] flex-col p-3 sm:p-5 md:col-span-8 md:h-[640px]" aria-label="Cuộc trò chuyện với trợ lý">
+              <div ref={messagesContainerRef} className="flex-1 space-y-4 overflow-y-auto pr-1 scrollbar-thin" aria-live="polite">
+                {messages.length === 0 && (
+                  <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+                    <span className="grid h-16 w-16 place-items-center rounded-2xl bg-emerald-50 text-emerald-700">
+                      <Sparkles className="h-7 w-7" aria-hidden="true" />
+                    </span>
+                    <h2 className="mt-4 font-display text-xl font-semibold text-slate-900">Bạn muốn khám phá điều gì?</h2>
+                    <p className="mt-1 max-w-sm text-sm text-slate-500">Hỏi về một địa danh, món ăn hoặc tuyến xe buýt quanh Quận 4.</p>
+                    <div className="mt-4 flex flex-wrap justify-center gap-2 md:hidden">
+                      {topicPrompts.slice(0, 3).map((topic) => (
+                        <button
+                          key={topic.title}
+                          type="button"
+                          onClick={() => sendMessage(topic.prompt)}
+                          className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[12px] font-semibold text-slate-600"
+                        >
+                          {topic.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {messages.map((msg) => {
                   const isAi = msg.senderType === 'ASSISTANT';
                   return (
-                    <div
-                      key={msg.id}
-                      className={`flex gap-3 ${isAi ? 'justify-start' : 'justify-end'}`}
-                    >
+                    <div key={msg.id} className={`flex gap-2.5 ${isAi ? 'justify-start' : 'justify-end'}`}>
                       {isAi && (
-                        <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center shrink-0 shadow-md">
-                          <Sparkles className="w-4 h-4 text-white" />
-                        </div>
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-700 text-white">
+                          <Sparkles className="h-4 w-4" aria-hidden="true" />
+                        </span>
                       )}
 
                       <div
-                        className={`max-w-[85%] sm:max-w-[75%] rounded-3xl p-4 text-xs sm:text-sm leading-relaxed shadow-sm ${
+                        className={`max-w-[86%] rounded-2xl px-4 py-3 text-[13px] leading-relaxed shadow-sm sm:max-w-[75%] ${
                           isAi
-                            ? 'bg-slate-800 text-slate-100 border border-slate-700/80 rounded-tl-sm'
-                            : 'bg-emerald-600 text-white rounded-tr-sm'
+                            ? 'rounded-tl-md border border-slate-200 bg-slate-50 text-slate-700'
+                            : 'rounded-tr-md bg-emerald-700 text-white'
                         }`}
                       >
                         <p>{msg.content}</p>
                         {isAi && (
-                          <div className="flex items-center gap-2 mt-2 pt-2 border-t border-slate-700/50 text-[10px] text-emerald-400">
-                            <Volume2 className="w-3.5 h-3.5 animate-pulse" />
-                            <span>Đã phát âm thanh giọng nói</span>
+                          <div className="mt-2 flex items-center gap-1.5 border-t border-slate-200 pt-2 text-[11px] font-medium text-emerald-700">
+                            <Volume2 className={`h-3.5 w-3.5 ${isSpeaking ? 'animate-pulse' : ''}`} aria-hidden="true" />
+                            Đã phát âm thanh
                           </div>
                         )}
                       </div>
 
                       {!isAi && (
-                        <div className="w-9 h-9 rounded-2xl bg-slate-700 flex items-center justify-center shrink-0 shadow-md">
-                          <User className="w-4 h-4 text-slate-300" />
-                        </div>
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-800 text-white">
+                          <User className="h-4 w-4" aria-hidden="true" />
+                        </span>
                       )}
                     </div>
                   );
                 })}
 
                 {isThinking && (
-                  <div className="flex gap-3 items-center text-slate-400 text-xs py-2">
-                    <div className="w-9 h-9 rounded-2xl bg-slate-800 flex items-center justify-center animate-pulse">
-                      <Sparkles className="w-4 h-4 text-emerald-400" />
-                    </div>
-                    <span className="animate-pulse">Trợ lý AI đang suy nghĩ & sinh âm thanh thuyết minh...</span>
+                  <div className="flex items-center gap-2.5 py-2 text-xs text-slate-500">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50">
+                      <Sparkles className="h-4 w-4 animate-pulse text-emerald-700" aria-hidden="true" />
+                    </span>
+                    <span className="animate-pulse">Trợ lý đang tìm câu trả lời…</span>
                   </div>
                 )}
-                <div ref={messagesEndRef} />
               </div>
 
-              {/* Bottom Microphone Waveform Visualizer & Input Bar */}
-              <div className="pt-4 border-t border-slate-800 flex flex-col items-center">
-                {/* Waveform Animation */}
-                <div className="h-10 flex items-center gap-1.5 mb-3">
+              <div className="mt-3 border-t border-slate-100 pt-3">
+                <div className="mb-2 flex h-6 items-center justify-center gap-1">
                   {isListening || isSpeaking ? (
                     <>
-                      <span className="w-1.5 bg-emerald-400 h-6 animate-bounce rounded-full"></span>
-                      <span className="w-1.5 bg-cyan-400 h-10 animate-bounce delay-75 rounded-full"></span>
-                      <span className="w-1.5 bg-emerald-500 h-8 animate-bounce delay-150 rounded-full"></span>
-                      <span className="w-1.5 bg-teal-400 h-4 animate-bounce delay-100 rounded-full"></span>
-                      <span className="w-1.5 bg-emerald-400 h-7 animate-bounce delay-200 rounded-full"></span>
-                      <span className="w-1.5 bg-cyan-300 h-9 animate-bounce delay-300 rounded-full"></span>
+                      <span className="h-4 w-1 animate-bounce rounded-full bg-emerald-500" />
+                      <span className="h-6 w-1 animate-bounce rounded-full bg-clay-500 delay-75" />
+                      <span className="h-5 w-1 animate-bounce rounded-full bg-emerald-600 delay-150" />
+                      <span className="h-3 w-1 animate-bounce rounded-full bg-emerald-400 delay-100" />
+                      <span className="h-5 w-1 animate-bounce rounded-full bg-clay-400 delay-200" />
                     </>
                   ) : (
-                    <span className="text-[11px] text-slate-500 font-medium">
-                      Chạm Micro để nói chuyện trực tiếp với AI
-                    </span>
+                    <span className="text-[12px] font-medium text-slate-500">Chạm micro để nói trực tiếp với AI</span>
                   )}
                 </div>
 
-                {/* Central Push-to-Talk Mic Button */}
-                <div className="mb-4">
+                <div className="flex items-end gap-2">
                   <button
+                    type="button"
                     onClick={toggleMic}
                     aria-label={isListening ? 'Dừng ghi âm' : 'Bắt đầu nói với trợ lý'}
-                    className={`relative w-16 h-16 rounded-full flex items-center justify-center transition-all ${
-                      isListening
-                        ? 'bg-rose-600 text-white shadow-xl shadow-rose-600/40 scale-110'
-                        : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-xl shadow-emerald-600/30 active:scale-95'
+                    className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-full text-white shadow-sm transition ${
+                      isListening ? 'scale-105 bg-rose-600' : 'bg-emerald-700 hover:-translate-y-0.5 hover:bg-emerald-800 active:translate-y-0'
                     }`}
                   >
-                    {isListening && (
-                      <span className="absolute inset-0 rounded-full bg-rose-500 animate-ping opacity-50"></span>
-                    )}
-                    {isListening ? <MicOff className="w-7 h-7" /> : <Mic className="w-7 h-7" />}
+                    {isListening ? <MicOff className="h-5 w-5" aria-hidden="true" /> : <Mic className="h-5 w-5" aria-hidden="true" />}
+                  </button>
+
+                  <div className="min-w-0 flex-1">
+                    <label htmlFor="assistant-input" className="sr-only">Nhập câu hỏi cho trợ lý</label>
+                    <input
+                      id="assistant-input"
+                      type="text"
+                      value={inputText}
+                      onChange={(e) => setInputText(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && handleSendText()}
+                      placeholder="Nhập câu hỏi của bạn…"
+                      className="field py-3"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleSendText}
+                    disabled={!inputText.trim()}
+                    aria-label="Gửi câu hỏi"
+                    className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-slate-900 text-white transition-colors hover:bg-slate-800 disabled:opacity-40"
+                  >
+                    <Send className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
 
-                {/* Fallback Text Input */}
-                <div className="w-full flex items-center gap-2">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <input
-                    type="text"
-                    value={inputText}
-                    onChange={(e) => setInputText(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleSendText()}
-                    placeholder="Hoặc nhập câu hỏi văn bản tại đây..."
-                    className="flex-1 px-4 py-3 bg-slate-900 border border-slate-700 rounded-2xl text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors"
-                  />
-                  <button
-                    onClick={handleSendText}
-                    aria-label="Gửi câu hỏi"
-                    className="p-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl transition-colors shrink-0 shadow-sm"
-                  >
-                    <Send className="w-4 h-4" />
-                  </button>
-                </div>
-                <label className="text-[10px] text-slate-400 flex items-center gap-2">
-                  <span>Tải audio để chuyển văn bản (STT):</span>
-                  <input type="file" accept="audio/*" className="text-[10px]"
+                    ref={fileInputRef}
+                    type="file"
+                    accept="audio/*"
+                    aria-label="Tải audio để chuyển thành văn bản"
+                    className="sr-only"
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
@@ -305,109 +341,97 @@ export default function AssistantPage() {
                       } catch (err) {
                         setSttError(err instanceof Error ? err.message : 'STT thất bại');
                       }
-                    }} />
-                </label>
-                {sttError && <p role="alert" className="text-[10px] text-red-400">{sttError}</p>}
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+                  >
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                    Tải audio để chuyển thành văn bản
+                  </button>
+                  {sttError && <p role="alert" className="text-[12px] text-rose-600">{sttError}</p>}
+                </div>
               </div>
-            </div>
+            </section>
           </div>
         )}
 
-        {/* Tab 2: Conversational Live Translator */}
         {activeTab === 'TRANSLATE' && (
-          <div className="space-y-6">
-            {/* Language pair bar */}
-            <div className="bg-slate-800/80 rounded-3xl p-5 border border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex-1 w-full sm:w-auto">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">
-                  Ngôn ngữ Du khách (Nói vào):
-                </label>
-                <select
-                  value={translateSource}
-                  onChange={(e) => setTranslateSource(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500"
-                >
+          <div className="space-y-5">
+            <div className="surface-card flex flex-col items-stretch gap-4 p-5 sm:flex-row sm:items-end">
+              <div className="flex-1">
+                <label htmlFor="translate-source" className="field-label">Du khách nói</label>
+                <select id="translate-source" value={translateSource} onChange={(e) => setTranslateSource(e.target.value)} className="field">
                   {languages.map((l) => (
-                    <option key={l.code} value={l.code}>
-                      {l.nativeName} ({l.name})
-                    </option>
+                    <option key={l.code} value={l.code}>{l.nativeName} ({l.name})</option>
                   ))}
                 </select>
               </div>
 
               <button
+                type="button"
                 onClick={() => {
                   const temp = translateSource;
                   setTranslateSource(translateTarget);
                   setTranslateTarget(temp);
                 }}
-                className="w-10 h-10 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white flex items-center justify-center transition-colors shrink-0"
+                className="mx-auto grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-300 bg-white text-slate-600 transition-colors hover:bg-slate-50"
+                aria-label="Đổi chiều ngôn ngữ"
                 title="Đổi chiều ngôn ngữ"
               >
-                <ArrowRightLeft className="w-4 h-4" />
+                <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
               </button>
 
-              <div className="flex-1 w-full sm:w-auto">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">
-                  Ngôn ngữ Bản địa (Dịch ra & phát loa):
-                </label>
-                <select
-                  value={translateTarget}
-                  onChange={(e) => setTranslateTarget(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500"
-                >
+              <div className="flex-1">
+                <label htmlFor="translate-target" className="field-label">Dịch sang</label>
+                <select id="translate-target" value={translateTarget} onChange={(e) => setTranslateTarget(e.target.value)} className="field">
                   {languages.map((l) => (
-                    <option key={l.code} value={l.code}>
-                      {l.nativeName} ({l.name})
-                    </option>
+                    <option key={l.code} value={l.code}>{l.nativeName} ({l.name})</option>
                   ))}
                 </select>
               </div>
             </div>
 
-            {/* Side-by-Side Dual Station Cards on Desktop */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Station 1: Source Language Input */}
-              <div className="bg-slate-800/80 rounded-3xl p-6 border border-slate-700 flex flex-col justify-between h-80 shadow-md">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="surface-card flex h-72 flex-col justify-between p-5">
                 <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
-                      Du khách phát biểu:
-                    </span>
-                    <span className="text-xs text-slate-400">{translateSource.toUpperCase()}</span>
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="section-kicker">Du khách phát biểu</span>
+                    <span className="chip py-0.5 uppercase">{translateSource}</span>
                   </div>
-                  <p className="text-sm text-slate-200 min-h-[60px] italic">
-                    {sourceText ? `"${sourceText}"` : 'Nhấn Micro bên dưới hoặc chọn câu thoại mẫu để dịch...'}
+                  <p className="min-h-[60px] text-sm italic leading-relaxed text-slate-600">
+                    {sourceText ? `“${sourceText}”` : 'Nhấn micro hoặc chọn câu mẫu bên dưới để bắt đầu.'}
                   </p>
                 </div>
 
-                <div className="pt-4 border-t border-slate-700/60 flex items-center justify-center">
+                <div className="border-t border-slate-100 pt-4">
                   <button
+                    type="button"
                     onClick={() => handleSimulateTranslate('Xin chào, đĩa cơm tấm này bao nhiêu tiền?')}
-                    className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/30 active:scale-95 transition-all"
+                    className="btn-primary w-full"
                   >
-                    <Mic className="w-4 h-4" />
-                    <span>Nói câu tiếng Việt</span>
+                    <Mic className="h-4 w-4" aria-hidden="true" />
+                    Nói câu tiếng Việt
                   </button>
                 </div>
               </div>
 
-              {/* Station 2: Target Translation Output */}
-              <div className="bg-slate-800/80 rounded-3xl p-6 border border-slate-700 flex flex-col justify-between h-80 shadow-md">
+              <div className="surface-card flex h-72 flex-col justify-between p-5">
                 <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-bold text-cyan-400 uppercase tracking-wider">
-                      Kết quả dịch & Phát loa:
-                    </span>
-                    <span className="text-xs text-slate-400">{translateTarget.toUpperCase()}</span>
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="section-kicker">Kết quả &amp; phát loa</span>
+                    <span className="chip py-0.5 uppercase">{translateTarget}</span>
                   </div>
-                  <p className="text-base text-white font-medium min-h-[60px]">
-                    {translatedResult || 'Bản dịch giọng nói sẽ hiển thị tại đây và tự động phát âm thanh...'}
+                  <p className="min-h-[60px] text-base font-medium leading-relaxed text-slate-900">
+                    {translatedResult || 'Bản dịch sẽ hiển thị tại đây và tự động phát âm thanh.'}
                   </p>
                 </div>
 
-                <div className="pt-4 border-t border-slate-700/60 flex items-center justify-between">
+                <div className="flex items-center justify-between border-t border-slate-100 pt-4">
                   <button
+                    type="button"
                     onClick={() => {
                       if (!translatedResult || typeof speechSynthesis === 'undefined') return;
                       const utterance = new SpeechSynthesisUtterance(translatedResult);
@@ -415,39 +439,28 @@ export default function AssistantPage() {
                       speechSynthesis.speak(utterance);
                     }}
                     disabled={!translatedResult}
-                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white text-xs font-semibold transition-colors"
+                    className="btn-secondary"
                   >
-                    <Volume2 className="w-4 h-4 text-emerald-400" />
-                    <span>Phát lại âm thanh</span>
+                    <Volume2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                    Phát lại
                   </button>
-
-                  <span className="text-[10px] text-slate-400">
-                    Auto-TTS Enabled
-                  </span>
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Auto-TTS</span>
                 </div>
               </div>
             </div>
 
-            {/* Quick Travel Phrases Cards */}
-            <div className="bg-slate-800/40 rounded-3xl p-6 border border-slate-800 space-y-3">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-                Mẫu hội thoại thường dùng khi đi du lịch:
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                {[
-                  'Xin chào, món này bao nhiêu tiền một phần?',
-                  'Làm ơn cho tôi hỏi đường đi Bến Nhà Rồng?',
-                  'Xe buýt mấy giờ có chuyến kế tiếp?',
-                  'Chùa Vĩnh Hội mở cửa đến mấy giờ?',
-                  'Cho tôi xin hóa đơn thanh toán.',
-                  'Quanh đây có nhà vệ sinh công cộng không?',
-                ].map((phrase, idx) => (
+            <div className="surface-card space-y-3 p-5">
+              <h2 className="section-kicker">Mẫu hội thoại thường dùng</h2>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {quickPhrases.map((phrase) => (
                   <button
-                    key={idx}
+                    key={phrase}
+                    type="button"
                     onClick={() => handleSimulateTranslate(phrase)}
-                    className="text-left text-xs bg-slate-800 hover:bg-slate-700/80 text-slate-300 hover:text-white p-3 rounded-2xl border border-slate-700 transition-colors"
+                    className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left text-xs leading-relaxed text-slate-600 transition-colors hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-900"
                   >
-                    💬 {phrase}
+                    <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                    {phrase}
                   </button>
                 ))}
               </div>

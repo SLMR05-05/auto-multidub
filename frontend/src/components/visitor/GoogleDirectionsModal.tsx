@@ -226,7 +226,7 @@ export default function GoogleDirectionsModal({
               <h2 id="directions-modal-title" className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
                 Chỉ đường tới {poi.name}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+              <p className="text-xs text-slate-500 dark:text-slate-500 flex items-center gap-1">
                 <MapPin className="w-3.5 h-3.5 text-rose-500" />
                 <span>{poi.ward?.name ? `${poi.ward.name}, Quận 4, TP.HCM` : 'Quận 4, TP. Hồ Chí Minh'}</span>
               </p>
@@ -236,7 +236,7 @@ export default function GoogleDirectionsModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition"
+            className="p-2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition"
             aria-label="Đóng chỉ dẫn đường"
           >
             <X className="w-5 h-5" />
@@ -253,7 +253,7 @@ export default function GoogleDirectionsModal({
               <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
                 Chưa cấu hình Google Maps API Key
               </h3>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-500 leading-relaxed">
                 Để hiển thị bản đồ dẫn đường tương tác trực tiếp trong web, vui lòng thêm khóa API vào file{' '}
                 <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-emerald-600 font-semibold">
                   frontend/.env.local
@@ -307,7 +307,7 @@ export default function GoogleDirectionsModal({
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
                     travelMode === 'WALKING'
                       ? 'bg-sky-600 text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      : 'text-slate-600 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
                   <Footprints className="w-4 h-4" />
@@ -320,7 +320,7 @@ export default function GoogleDirectionsModal({
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
                     travelMode === 'DRIVING'
                       ? 'bg-sky-600 text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      : 'text-slate-600 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
                   <Car className="w-4 h-4" />
@@ -333,7 +333,7 @@ export default function GoogleDirectionsModal({
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
                     travelMode === 'TRANSIT'
                       ? 'bg-sky-600 text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      : 'text-slate-600 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
                   <Bus className="w-4 h-4" />
@@ -349,7 +349,7 @@ export default function GoogleDirectionsModal({
                 {routeInfo ? (
                   <div className="grid grid-cols-2 gap-3">
                     <div className="p-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">
+                      <span className="text-[11px] uppercase font-bold text-slate-500 block mb-0.5">
                         Thời gian ước tính
                       </span>
                       <div className="flex items-center gap-1.5 text-base sm:text-lg font-black text-sky-600">
@@ -359,7 +359,7 @@ export default function GoogleDirectionsModal({
                     </div>
 
                     <div className="p-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">
+                      <span className="text-[11px] uppercase font-bold text-slate-500 block mb-0.5">
                         Quãng đường
                       </span>
                       <div className="flex items-center gap-1.5 text-base sm:text-lg font-black text-emerald-600">
@@ -382,7 +382,7 @@ export default function GoogleDirectionsModal({
 
               {/* Step-by-Step Instructions */}
               <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
                   Chi tiết lộ trình từng bước ({routeInfo?.steps.length || 0} bước)
                 </h3>
 
@@ -393,7 +393,7 @@ export default function GoogleDirectionsModal({
                         key={idx}
                         className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 text-xs"
                       >
-                        <div className="w-6 h-6 rounded-full bg-sky-100 dark:bg-sky-950 text-sky-600 font-bold flex items-center justify-center shrink-0 text-[11px] mt-0.5">
+                        <div className="w-6 h-6 rounded-full bg-sky-100 dark:bg-sky-950 text-sky-600 font-bold flex items-center justify-center shrink-0 text-[12px] mt-0.5">
                           {idx + 1}
                         </div>
                         <div className="flex-1 min-w-0 space-y-1">
@@ -401,7 +401,7 @@ export default function GoogleDirectionsModal({
                             className="text-slate-800 dark:text-slate-200 font-medium leading-relaxed [&>b]:text-sky-600 dark:[&>b]:text-sky-400"
                             dangerouslySetInnerHTML={{ __html: step.instructions }}
                           />
-                          <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
+                          <div className="flex items-center gap-2 text-[12px] text-slate-500 font-mono">
                             <span>{step.distance}</span>
                             <span>•</span>
                             <span>{step.duration}</span>
@@ -411,7 +411,7 @@ export default function GoogleDirectionsModal({
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center py-8 text-xs text-slate-400">
+                  <div className="text-center py-8 text-xs text-slate-500">
                     Không có chỉ dẫn bước chi tiết.
                   </div>
                 )}

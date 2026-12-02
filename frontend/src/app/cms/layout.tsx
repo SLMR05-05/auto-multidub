@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu } from 'lucide-react';
+import { Compass, Menu } from 'lucide-react';
 import { readCmsSession, clearCmsSession, canAccessCmsPath, CMS_HOME } from '@/services/cms';
 import CmsSidebar from '@/components/cms/CmsSidebar';
 import CmsHeader from '@/components/cms/CmsHeader';
@@ -74,40 +74,62 @@ export default function CmsLayout({
   }, [mounted, isLoginPage, hasSession, router]);
 
   if (isLoginPage) {
-    return <div className="min-h-screen bg-slate-100">{children}</div>;
+    return <div className="min-h-screen bg-[#f7f4ec]">{children}</div>;
   }
 
-  if (!hasSession) return <p role="status" className="p-6">Đang kiểm tra phiên CMS…</p>;
+  if (!hasSession) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#f7f4ec]" role="status">
+        <p className="flex items-center gap-2 text-sm text-slate-500">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-700 border-t-transparent" aria-hidden="true" />
+          Đang kiểm tra phiên CMS…
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-100">
+    <div className="cms-shell flex h-screen overflow-hidden">
+      <a
+        href="#cms-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-xl focus:bg-emerald-800 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+      >
+        Bỏ qua điều hướng, đến nội dung
+      </a>
       {sidebarOpen && (
         <button
           type="button"
           aria-label="Đóng menu quản trị"
-          className="fixed inset-0 z-40 bg-slate-900/50 md:hidden"
+          className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm md:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
       <CmsSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <div className="md:hidden h-14 shrink-0 bg-white border-b border-slate-200 px-3 flex items-center gap-3">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200/80 bg-[#fbf8f1] px-3 md:hidden">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
             aria-label="Mở menu quản trị"
             aria-expanded={sidebarOpen}
             aria-controls="cms-sidebar"
-            className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="grid h-10 w-10 place-items-center rounded-xl border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
-            <Menu className="w-5 h-5" aria-hidden="true" />
+            <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
-          <span className="font-bold text-sm text-slate-900">Auto-Narration CMS</span>
+          <span className="flex items-center gap-2 text-sm font-bold text-slate-900">
+            <span className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-700 text-white">
+              <Compass className="h-4 w-4" aria-hidden="true" />
+            </span>
+            Auto-Narration CMS
+          </span>
         </div>
         <div className="hidden md:block">
           <CmsHeader />
         </div>
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
+        <main id="cms-main" className="flex-1 overflow-y-auto p-4 md:p-6 xl:p-8">
+          <div className="mx-auto w-full max-w-[1600px]">{children}</div>
+        </main>
       </div>
     </div>
   );

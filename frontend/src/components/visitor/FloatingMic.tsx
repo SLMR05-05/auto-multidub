@@ -19,27 +19,22 @@ export default function FloatingMic() {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Ẩn khi đang ở chính trang Trợ lý AI (/assistant)
   if (pathname === '/assistant') return null;
 
-  const ping = reduceMotion ? '' : 'animate-ping';
-  const bounce = reduceMotion ? '' : (isSpeaking ? 'animate-bounce' : '');
+  const bounce = reduceMotion || !isSpeaking ? '' : 'animate-bounce';
 
   return (
-    <div className="fixed bottom-36 right-4 z-30 hidden md:right-8 md:block">
+    <div className="fixed bottom-28 right-4 z-30 hidden md:right-8 md:block">
       <Link
         href="/assistant"
         aria-label="Mở trợ lý Voice AI"
-        className="relative group flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-500 text-white shadow-xl shadow-teal-500/30 hover:shadow-teal-500/50 hover:scale-105 active:scale-95 transition-all"
+        className="group relative flex h-14 w-14 items-center justify-center rounded-full border border-white/15 bg-emerald-800 text-white shadow-lift transition hover:-translate-y-0.5 hover:bg-emerald-700 active:scale-95"
         title="Trợ lý Voice AI"
       >
-        <span className="absolute -top-1 -right-1 flex h-4 w-4">
-          <span className={`absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75 ${ping}`} aria-hidden="true"></span>
-          <span className="relative inline-flex rounded-full h-4 w-4 bg-cyan-300 items-center justify-center">
-            <Sparkles className="w-2.5 h-2.5 text-slate-900" />
-          </span>
+        <span className="absolute -right-0.5 -top-0.5 grid h-5 w-5 place-items-center rounded-full border-2 border-[#f7f4ec] bg-clay-500">
+          <Sparkles className="h-2.5 w-2.5 text-white" aria-hidden="true" />
         </span>
-        <Mic className={`w-7 h-7 ${bounce} text-yellow-300`} aria-hidden="true" />
+        <Mic className={`h-6 w-6 ${bounce}`} aria-hidden="true" />
       </Link>
     </div>
   );

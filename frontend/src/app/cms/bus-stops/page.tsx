@@ -288,7 +288,7 @@ export default function CmsBusStopsPage() {
                         setWardForm({ code: ward.code ?? '', name: ward.name, district: ward.district });
                         setWardModalOpen(true);
                       }}
-                      className="rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-emerald-700"
+                      className="rounded p-1 text-slate-500 transition hover:bg-slate-100 hover:text-emerald-700"
                     >
                       <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -296,7 +296,7 @@ export default function CmsBusStopsPage() {
                       type="button"
                       aria-label={`Xóa phường ${ward.name}`}
                       onClick={(event) => { event.stopPropagation(); void removeWard(ward); }}
-                      className="rounded p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                      className="rounded p-1 text-slate-500 transition hover:bg-rose-50 hover:text-rose-600"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -304,7 +304,7 @@ export default function CmsBusStopsPage() {
                 </div>
                 <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
                   <span>Điểm di tích (POI): <strong className="text-emerald-700">{poiCount}</strong></span>
-                  <span className="text-[11px] text-emerald-600 font-medium">
+                  <span className="text-[12px] text-emerald-600 font-medium">
                     {isFilterActive ? 'Đang lọc' : 'Click để lọc'}
                   </span>
                 </div>
@@ -320,7 +320,7 @@ export default function CmsBusStopsPage() {
         <div className="p-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-1 max-w-md">
             <div className="relative w-full">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
               <input
                 type="text"
                 placeholder="Tìm theo tên trạm, mã trạm, địa chỉ..."
@@ -394,7 +394,7 @@ export default function CmsBusStopsPage() {
                           <span>{linkedPoi.name}</span>
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-400 italic">Chưa liên kết</span>
+                        <span className="text-xs text-slate-500 italic">Chưa liên kết</span>
                       )}
                     </td>
                     <td className="py-3 px-4 text-center">
@@ -413,7 +413,7 @@ export default function CmsBusStopsPage() {
                         </button>
                         <button
                           onClick={() => deleteStop(stop.id)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
+                          className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded"
                           title="Xóa trạm"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -426,7 +426,7 @@ export default function CmsBusStopsPage() {
 
               {!loading && filteredBusStops.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400 text-sm">
+                  <td colSpan={7} className="py-8 text-center text-slate-500 text-sm">
                     Không tìm thấy trạm dừng xe buýt nào phù hợp với bộ lọc tìm kiếm.
                   </td>
                 </tr>
@@ -447,7 +447,7 @@ export default function CmsBusStopsPage() {
               </h2>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded"
+                className="text-slate-500 hover:text-slate-600 p-1 rounded"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -555,7 +555,7 @@ export default function CmsBusStopsPage() {
                 <Building2 className="h-5 w-5 text-emerald-600" />
                 {editingWard ? 'Chỉnh sửa Phường' : 'Thêm Phường'}
               </h2>
-              <button type="button" onClick={() => setWardModalOpen(false)} aria-label="Đóng" className="rounded p-1 text-slate-400 hover:text-slate-600">
+              <button type="button" onClick={() => setWardModalOpen(false)} aria-label="Đóng" className="rounded p-1 text-slate-500 hover:text-slate-600">
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>

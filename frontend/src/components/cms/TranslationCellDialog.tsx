@@ -102,7 +102,7 @@ function ScriptSection({ script, loading, error, copied, onCopy }: ScriptSection
           <button
             type="button"
             onClick={onCopy}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[12px] font-semibold text-slate-600 transition hover:bg-slate-50"
           >
             {copied ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
             {copied ? 'Đã sao chép' : 'Sao chép'}
@@ -211,13 +211,13 @@ export default function TranslationCellDialog({
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Chi tiết ô bản dịch
             </p>
             <h2 id="translation-cell-title" className="mt-1 truncate text-base font-bold text-slate-900">
               {row.poiName}
             </h2>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
               <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-slate-500">
                 {row.poiCode}
               </span>
@@ -235,7 +235,7 @@ export default function TranslationCellDialog({
             type="button"
             onClick={onClose}
             aria-label="Đóng chi tiết"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
+            className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
           >
             <X className="h-4 w-4" />
           </button>
@@ -257,23 +257,23 @@ export default function TranslationCellDialog({
                       className="w-full"
                       onError={() => setAudioError('Không tải được file audio. Kiểm tra file trên máy chủ.')}
                     />
-                    {audioError && <p className="mt-2 text-[11px] font-semibold text-red-600">{audioError}</p>}
+                    {audioError && <p className="mt-2 text-[12px] font-semibold text-red-600">{audioError}</p>}
                   </div>
-                  <dl className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-[11px]">
+                  <dl className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-[12px]">
                     <div>
-                      <dt className="font-semibold text-slate-400">Tệp</dt>
+                      <dt className="font-semibold text-slate-500">Tệp</dt>
                       <dd className="mt-0.5 break-all font-medium text-slate-700">{cell.audio.fileName}</dd>
                     </div>
                     <div>
-                      <dt className="font-semibold text-slate-400">Định dạng</dt>
+                      <dt className="font-semibold text-slate-500">Định dạng</dt>
                       <dd className="mt-0.5 font-medium uppercase text-slate-700">{cell.audio.format}</dd>
                     </div>
                     <div>
-                      <dt className="font-semibold text-slate-400">Thời lượng</dt>
+                      <dt className="font-semibold text-slate-500">Thời lượng</dt>
                       <dd className="mt-0.5 font-medium text-slate-700">{formatDuration(cell.audio.durationSeconds)}</dd>
                     </div>
                     <div>
-                      <dt className="font-semibold text-slate-400">Dung lượng</dt>
+                      <dt className="font-semibold text-slate-500">Dung lượng</dt>
                       <dd className="mt-0.5 font-medium text-slate-700">{formatBytes(cell.audio.sizeBytes)}</dd>
                     </div>
                   </dl>
@@ -343,7 +343,7 @@ export default function TranslationCellDialog({
 
           {status !== 'MISSING' && translation && (
             <section className="space-y-1.5 border-t border-slate-100 pt-3">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Bản dịch</h3>
+              <h3 className="text-[12px] font-bold uppercase tracking-wider text-slate-500">Bản dịch</h3>
               <p className="text-sm font-semibold text-slate-800">{translation.name}</p>
               {description && (
                 <p className="whitespace-pre-wrap text-xs leading-6 text-slate-600">{description}</p>

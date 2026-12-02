@@ -427,7 +427,7 @@ export default function TourOsmMap({
             </>
           )}
 
-          <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-mono text-[10px] font-bold">
+          <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-mono text-[11px] font-bold">
             OSM Live
           </span>
         </div>
@@ -438,10 +438,10 @@ export default function TourOsmMap({
           <button
             type="button"
             onClick={() => setActiveLayerType('streets')}
-            className={`px-2 py-1 rounded-lg text-[11px] font-medium transition ${
+            className={`px-2 py-1 rounded-lg text-[12px] font-medium transition ${
               activeLayerType === 'streets'
                 ? 'bg-emerald-600 text-white font-bold shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                : 'text-slate-600 dark:text-slate-500 hover:text-slate-900 dark:hover:text-white'
             }`}
             title="Bản đồ đường phố OpenStreetMap"
           >
@@ -451,10 +451,10 @@ export default function TourOsmMap({
           <button
             type="button"
             onClick={() => setActiveLayerType('dark')}
-            className={`px-2 py-1 rounded-lg text-[11px] font-medium transition ${
+            className={`px-2 py-1 rounded-lg text-[12px] font-medium transition ${
               activeLayerType === 'dark'
                 ? 'bg-slate-800 text-emerald-300 font-bold shadow-xs border border-slate-700'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                : 'text-slate-600 dark:text-slate-500 hover:text-slate-900 dark:hover:text-white'
             }`}
             title="Bản đồ ban đêm CartoDB Dark"
           >
@@ -464,10 +464,10 @@ export default function TourOsmMap({
           <button
             type="button"
             onClick={() => setActiveLayerType('satellite')}
-            className={`px-2 py-1 rounded-lg text-[11px] font-medium transition ${
+            className={`px-2 py-1 rounded-lg text-[12px] font-medium transition ${
               activeLayerType === 'satellite'
                 ? 'bg-sky-600 text-white font-bold shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                : 'text-slate-600 dark:text-slate-500 hover:text-slate-900 dark:hover:text-white'
             }`}
             title="Ảnh vệ tinh Esri Imagery"
           >
@@ -483,7 +483,7 @@ export default function TourOsmMap({
             className={`p-1.5 rounded-lg text-xs transition ${
               showGeofences
                 ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300'
-                : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-200'
             }`}
             title={showGeofences ? 'Ẩn bán kính Geofence' : 'Hiện bán kính Geofence'}
           >
@@ -494,7 +494,7 @@ export default function TourOsmMap({
           <button
             type="button"
             onClick={handleFitAll}
-            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
             title="Căn giữa toàn bộ lộ trình"
           >
             <Navigation className="w-3.5 h-3.5" />

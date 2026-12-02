@@ -222,7 +222,7 @@ export default function CmsAudioPage() {
               <FileAudio className="w-4 h-4 text-emerald-600" />
               Tải lên Audio thu âm chất lượng cao
             </h2>
-            <span className="text-[10px] text-slate-400 font-mono">Max 20MB / MP3, M4A, AAC</span>
+            <span className="text-[11px] text-slate-500 font-mono">Max 20MB / MP3, M4A, AAC</span>
           </div>
 
           <div className="space-y-3">
@@ -259,9 +259,9 @@ export default function CmsAudioPage() {
             <label htmlFor="cms-audio-file" onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => { e.preventDefault(); chooseUpload(e.dataTransfer.files[0]); }}
               className="border-2 border-dashed border-slate-300 rounded-2xl p-6 flex flex-col items-center justify-center text-center hover:border-emerald-500 transition-colors bg-slate-50/50 cursor-pointer">
-              <Upload className="w-8 h-8 text-slate-400 mb-2" />
+              <Upload className="w-8 h-8 text-slate-500 mb-2" />
               <p className="text-xs font-bold text-slate-700">Kéo thả file âm thanh hoặc bấm để chọn</p>
-              <p className="text-[11px] text-slate-400 mt-1">Định dạng hỗ trợ: MP3, M4A, AAC (≤ 20 MB)</p>
+              <p className="text-[12px] text-slate-500 mt-1">Định dạng hỗ trợ: MP3, M4A, AAC (≤ 20 MB)</p>
               <input id="cms-audio-file" type="file" accept=".mp3,.m4a,.aac" disabled={uploadPending} className="sr-only"
                 onChange={(e) => { chooseUpload(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
@@ -304,7 +304,7 @@ export default function CmsAudioPage() {
             <button
               disabled={!uploadPoiId || !uploadFile || uploadPending}
               onClick={() => void upload()}
-              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm active:scale-98 transition-all"
+              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm active:scale-98 transition"
             >
               {uploadPending ? 'Đang tải audio…' : 'Lưu & Tự động trích xuất thời lượng'}
             </button>
@@ -318,7 +318,7 @@ export default function CmsAudioPage() {
               <Sparkles className="w-4 h-4 text-emerald-600" />
               Sân chơi Thử giọng TTS (TTS Playground)
             </h2>
-            <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full">
+            <span className="text-[11px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full">
               Piper / Web Speech
             </span>
           </div>
@@ -360,7 +360,7 @@ export default function CmsAudioPage() {
             <button
               onClick={handleTestTts}
               disabled={!isPlayingTts && !ttsText.trim()}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs shadow-md shadow-emerald-500/20 flex items-center justify-center gap-2 active:scale-98 transition-all"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs shadow-md shadow-emerald-500/20 flex items-center justify-center gap-2 active:scale-98 transition"
             >
               {isPlayingTts ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
               {isPlayingTts ? 'Dừng đọc' : 'Nghe thử giọng đọc nhân tạo'}

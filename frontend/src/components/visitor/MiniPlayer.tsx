@@ -10,57 +10,55 @@ export default function MiniPlayer() {
   if (!currentPoi) return null;
 
   return (
-    <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-30 max-w-md w-full md:bottom-6 md:left-auto md:right-6 md:w-96 shadow-2xl">
-      <div className="bg-slate-900/95 backdrop-blur-md text-white rounded-2xl p-3 shadow-xl border border-slate-700/50 flex flex-col gap-2">
+    <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-3 right-3 z-30 w-auto max-w-md md:bottom-6 md:left-auto md:right-6 md:w-96">
+      <div className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-[#16241f]/95 p-3 text-white shadow-2xl backdrop-blur-xl">
         {error && <p role="alert" className="text-xs text-amber-300">{error}</p>}
-        {/* Progress Bar */}
-        <div className="w-full bg-slate-800 h-1 rounded-full overflow-hidden">
+        <div className="h-1 w-full overflow-hidden rounded-full bg-white/15">
           <div
             role="progressbar"
             aria-label="Tiến độ phát âm thanh"
             aria-valuenow={progress}
             aria-valuemin={0}
             aria-valuemax={100}
-            className="bg-emerald-500 h-full transition-all duration-300"
+            className="h-full rounded-full bg-emerald-400 transition duration-300"
             style={{ width: `${progress}%` }}
           />
         </div>
 
-        <div className="flex items-center justify-between gap-3">
-          <Link
-            href={`/poi/${currentPoi.id}`}
-            className="flex items-center gap-2.5 flex-1 min-w-0"
-          >
-            <div className="w-10 h-10 rounded-xl bg-emerald-600/30 border border-emerald-500/30 flex items-center justify-center shrink-0 text-emerald-400">
-              <Volume2 className="w-5 h-5 animate-pulse" aria-hidden="true" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 uppercase tracking-wider">
+        <div className="flex items-center justify-between gap-2">
+          <Link href={`/poi/${currentPoi.id}`} className="flex min-w-0 flex-1 items-center gap-2.5">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-emerald-400/30 bg-emerald-400/15 text-emerald-300">
+              <Volume2 className={`h-5 w-5 ${isPlaying ? 'animate-pulse' : ''}`} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="mb-0.5 flex items-center gap-1.5">
+                <span className="rounded bg-emerald-400/15 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
                   {audioMode}
                 </span>
-                <span className="text-xs text-slate-400 truncate">{isPlaying ? 'Đang phát thuyết minh' : 'Thuyết minh'}</span>
-              </div>
-              <h4 className="text-sm font-semibold truncate text-white">{currentPoi.name}</h4>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                <span className="truncate text-[12px] text-white/60">{isPlaying ? 'Đang phát' : 'Đã tạm dừng'}</span>
+              </span>
+              <span className="block truncate text-sm font-semibold text-white">{currentPoi.name}</span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-white/40" aria-hidden="true" />
           </Link>
 
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <button
+              type="button"
               onClick={() => (isPlaying ? pause() : resume())}
-              className="w-10 h-10 rounded-full bg-white text-slate-900 flex items-center justify-center hover:bg-slate-100 active:scale-95 transition-transform transition-colors duration-200 shadow"
-              aria-label={isPlaying ? 'Tạm dừng' : 'Phát tiếp'}
+              className="grid h-10 w-10 place-items-center rounded-full bg-white text-slate-900 transition-transform hover:bg-slate-100 active:scale-95"
+              aria-label={isPlaying ? 'Tạm dừng thuyết minh' : 'Phát tiếp thuyết minh'}
             >
-              {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current ml-0.5" />}
+              {isPlaying ? <Pause className="h-5 w-5 fill-current" /> : <Play className="ml-0.5 h-5 w-5 fill-current" />}
             </button>
 
             <button
+              type="button"
               onClick={stop}
-              className="p-2 text-slate-400 hover:text-white rounded-full transition-colors"
-              aria-label="Đóng"
+              className="grid h-10 w-10 place-items-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white"
+              aria-label="Đóng trình phát"
             >
-              <X className="w-4 h-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>

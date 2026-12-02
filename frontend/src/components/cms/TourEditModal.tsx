@@ -34,7 +34,7 @@ import { CSS } from '@dnd-kit/utilities';
 const TourOsmMap = dynamic(() => import('@/components/cms/TourOsmMap'), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-64 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xs text-slate-400 animate-pulse border border-slate-200 dark:border-slate-700">
+    <div className="w-full h-64 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xs text-slate-500 animate-pulse border border-slate-200 dark:border-slate-700">
       Đang tải bản đồ OpenStreetMap...
     </div>
   ),
@@ -55,7 +55,7 @@ function SortableStop({ id, children }: { id: number; children: React.ReactNode 
   return (
     <div ref={setNodeRef} style={style} {...attributes}>
       <div className="flex items-start gap-2">
-        <button type="button" {...listeners} className="mt-3 cursor-grab text-slate-400 hover:text-slate-600" aria-label="Kéo để sắp xếp">
+        <button type="button" {...listeners} className="mt-3 cursor-grab text-slate-500 hover:text-slate-600" aria-label="Kéo để sắp xếp">
           <GripVertical className="w-4 h-4" />
         </button>
         <div className="flex-1">{children}</div>
@@ -116,7 +116,7 @@ export default function TourEditModal({
         estimatedMinutes: 45,
         status: 'DRAFT',
         coverImageUrl:
-          'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=800&q=80',
+          '/images/poi-placeholder.svg',
         pois: initialPois,
       });
       if (initialPois.length > 0) {
@@ -279,7 +279,7 @@ export default function TourEditModal({
               <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">
                 {isCreatingNew ? 'Tạo Tuyến Tour Mới' : `Chỉnh sửa Tour: ${formData.name}`}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-500">
                 {isCreatingNew
                   ? 'Thiết lập thông tin và cấu hình các điểm dừng cho lộ trình du lịch mới'
                   : `Cập nhật thông số lộ trình và sắp xếp thứ tự trạm dừng (${formData.code})`}
@@ -289,7 +289,7 @@ export default function TourEditModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition"
+            className="p-2 text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition"
           >
             <X className="w-5 h-5" />
           </button>
@@ -357,7 +357,7 @@ export default function TourEditModal({
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5 text-slate-400" /> Thời lượng dự kiến (phút)
+                <Clock className="w-3.5 h-3.5 text-slate-500" /> Thời lượng dự kiến (phút)
               </label>
               <input
                 type="number"
@@ -370,7 +370,7 @@ export default function TourEditModal({
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1">
-                <ImageIcon className="w-3.5 h-3.5 text-slate-400" /> URL Ảnh bìa
+                <ImageIcon className="w-3.5 h-3.5 text-slate-500" /> URL Ảnh bìa
               </label>
               <input
                 type="text"
@@ -390,7 +390,7 @@ export default function TourEditModal({
                   <Route className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   Danh sách trạm dừng POI ({formData.pois.length} điểm)
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-500">
                   Sắp xếp trình tự ghé thăm bằng nút di chuyển Lên / Xuống
                 </p>
               </div>
@@ -448,12 +448,12 @@ export default function TourEditModal({
                         <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate flex items-center gap-2">
                           <span>{item.poi.name}</span>
                           {isActive && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-white">
+                            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-white">
                               Đang chọn
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        <div className="text-xs text-slate-500 dark:text-slate-500 truncate">
                           {item.poi.ward?.name || 'Quận 4'} • Bán kính {item.poi.radiusMeters}m
                         </div>
                       </div>
@@ -481,7 +481,7 @@ export default function TourEditModal({
                       <button
                         type="button"
                         onClick={() => removePoi(idx)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg ml-1 transition"
+                        className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg ml-1 transition"
                         title="Xóa khỏi tour"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -494,7 +494,7 @@ export default function TourEditModal({
               </div>
 
               {formData.pois.length === 0 && (
-                <div className="p-6 text-center text-slate-400 text-xs border border-dashed border-slate-300 dark:border-slate-700 rounded-xl">
+                <div className="p-6 text-center text-slate-500 text-xs border border-dashed border-slate-300 dark:border-slate-700 rounded-xl">
                   Chưa có điểm POI nào. Hãy chọn điểm từ danh sách trên để thêm vào lộ trình.
                 </div>
               )}
@@ -504,12 +504,12 @@ export default function TourEditModal({
             {/* Real-time OpenStreetMap preview inside modal */}
             {formData.pois.length > 0 && (
               <div className="space-y-2 pt-2">
-                <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 font-semibold">
+                <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-500 font-semibold">
                   <span className="flex items-center gap-1.5">
                     <Eye className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     Xem trước lộ trình thời gian thực
                   </span>
-                  <span className="text-slate-400 text-[11px]">
+                  <span className="text-slate-500 text-[12px]">
                     Tự động vẽ polyline kết nối các điểm dừng
                   </span>
                 </div>

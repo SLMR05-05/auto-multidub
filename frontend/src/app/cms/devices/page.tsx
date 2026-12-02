@@ -165,7 +165,7 @@ export default function CmsDevicesPage() {
           <p className="text-2xl font-bold text-slate-900">
             {data ? formatNumber.format(data.totalDevices) : '—'}
           </p>
-          <p className="text-[11px] text-slate-400 mt-1">Bấm để xem tất cả</p>
+          <p className="text-[12px] text-slate-500 mt-1">Bấm để xem tất cả</p>
         </div>
 
         <div
@@ -188,7 +188,7 @@ export default function CmsDevicesPage() {
           <p className="text-2xl font-bold text-emerald-600">
             {data ? formatNumber.format(data.onlineDevices) : '—'}
           </p>
-          <p className="text-[11px] text-emerald-700 font-medium mt-1">
+          <p className="text-[12px] text-emerald-700 font-medium mt-1">
             {statusFilter === 'ONLINE' ? '✓ Đang lọc trực tuyến' : 'Bấm để lọc thiết bị online'}
           </p>
         </div>
@@ -210,7 +210,7 @@ export default function CmsDevicesPage() {
           <p className="text-2xl font-bold text-blue-600">
             {data ? formatNumber.format(data.webDevices) : '—'}
           </p>
-          <p className="text-[11px] text-slate-400 mt-1">Bấm để lọc Web</p>
+          <p className="text-[12px] text-slate-500 mt-1">Bấm để lọc Web</p>
         </div>
 
         <div
@@ -230,7 +230,7 @@ export default function CmsDevicesPage() {
           <p className="text-2xl font-bold text-sky-600">
             {data ? formatNumber.format(data.appDevices) : '—'}
           </p>
-          <p className="text-[11px] text-slate-400 mt-1">Bấm để lọc App</p>
+          <p className="text-[12px] text-slate-500 mt-1">Bấm để lọc App</p>
         </div>
       </div>
 
@@ -276,7 +276,7 @@ export default function CmsDevicesPage() {
         <div className="flex flex-wrap items-center gap-3">
           {/* Search box */}
           <div className="relative flex-1 min-w-[240px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
             <input
               type="text"
               value={search}
@@ -386,7 +386,7 @@ export default function CmsDevicesPage() {
                           <button
                             onClick={() => handleCopy(device.deviceId)}
                             title="Sao chép Device ID"
-                            className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+                            className="p-1 rounded text-slate-500 hover:text-slate-600 hover:bg-slate-100 transition"
                           >
                             {copiedId === device.deviceId ? (
                               <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -400,12 +400,12 @@ export default function CmsDevicesPage() {
                       {/* Online status Badge */}
                       <td className="py-3 px-4 text-center">
                         {device.online ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-bold shadow-sm shadow-emerald-500/10">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[12px] font-bold shadow-sm shadow-emerald-500/10">
                             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                             Trực tuyến
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[11px] font-medium border border-slate-200">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[12px] font-medium border border-slate-200">
                             <span className="w-2 h-2 rounded-full bg-slate-400"></span>
                             Ngoại tuyến
                           </span>
@@ -415,7 +415,7 @@ export default function CmsDevicesPage() {
                       {/* Platform */}
                       <td className="py-3 px-4">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium text-[11px] ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium text-[12px] ${
                             isApp
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
                               : 'bg-sky-50 text-sky-700 border border-sky-200/60'
@@ -428,19 +428,19 @@ export default function CmsDevicesPage() {
 
                       {/* OS & Device Model */}
                       <td className="py-3 px-4 text-slate-800 font-semibold">
-                        {device.osVersion || <span className="text-slate-400 italic">Chưa rõ</span>}
+                        {device.osVersion || <span className="text-slate-500 italic">Chưa rõ</span>}
                       </td>
 
                       {/* Browser / App */}
                       <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium text-[11px] border border-slate-200/60">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium text-[12px] border border-slate-200/60">
                           {device.appVersion || 'Web Browser'}
                         </span>
                       </td>
 
                       {/* Language */}
                       <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[10px] uppercase">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[11px] uppercase">
                           {device.preferredLanguage || 'vi'}
                         </span>
                       </td>
@@ -448,7 +448,7 @@ export default function CmsDevicesPage() {
                       {/* Playbacks */}
                       <td className="py-3 px-4 text-center font-bold text-slate-800">
                         <div className="inline-flex items-center gap-1 text-slate-700">
-                          <Headphones className="w-3 h-3 text-slate-400" />
+                          <Headphones className="w-3 h-3 text-slate-500" />
                           {formatNumber.format(device.totalPlaybacks)}
                         </div>
                       </td>
@@ -456,7 +456,7 @@ export default function CmsDevicesPage() {
                       {/* Tracking Sessions */}
                       <td className="py-3 px-4 text-center font-bold text-slate-800">
                         <div className="inline-flex items-center gap-1 text-slate-700">
-                          <Compass className="w-3 h-3 text-slate-400" />
+                          <Compass className="w-3 h-3 text-slate-500" />
                           {formatNumber.format(device.totalSessions)}
                         </div>
                       </td>
@@ -464,7 +464,7 @@ export default function CmsDevicesPage() {
                       {/* Last Seen */}
                       <td className="py-3 px-4 text-slate-600">
                         <div className="flex items-center gap-1.5">
-                          <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                          <Clock className="w-3 h-3 text-slate-500 shrink-0" />
                           <span>{formatDateTime(device.lastSeenAt)}</span>
                         </div>
                       </td>
@@ -472,11 +472,11 @@ export default function CmsDevicesPage() {
                       {/* Consent status */}
                       <td className="py-3 px-4">
                         {device.analyticsConsent ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded text-[10px] font-medium border border-emerald-100">
+                          <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded text-[11px] font-medium border border-emerald-100">
                             <ShieldCheck className="w-3 h-3" /> Cho phép
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-slate-500 bg-slate-50 px-2 py-0.5 rounded text-[10px] font-medium border border-slate-200">
+                          <span className="inline-flex items-center gap-1 text-slate-500 bg-slate-50 px-2 py-0.5 rounded text-[11px] font-medium border border-slate-200">
                             <ShieldAlert className="w-3 h-3" /> Ẩn danh
                           </span>
                         )}
@@ -521,7 +521,7 @@ export default function CmsDevicesPage() {
               </h3>
               <button
                 onClick={() => setSelectedDevice(null)}
-                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="p-1 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -529,8 +529,8 @@ export default function CmsDevicesPage() {
 
             <div className="space-y-3 text-xs">
               <div>
-                <span className="text-slate-400 block mb-1">Mã định danh duy nhất (Device ID):</span>
-                <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 font-mono text-[11px] text-slate-800 break-all">
+                <span className="text-slate-500 block mb-1">Mã định danh duy nhất (Device ID):</span>
+                <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 font-mono text-[12px] text-slate-800 break-all">
                   <span className="flex-1">{selectedDevice.deviceId}</span>
                   <button
                     onClick={() => handleCopy(selectedDevice.deviceId)}
@@ -548,31 +548,31 @@ export default function CmsDevicesPage() {
 
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <span className="text-slate-400 block mb-0.5">Nền tảng</span>
+                  <span className="text-slate-500 block mb-0.5">Nền tảng</span>
                   <span className="font-semibold text-slate-800">
                     {selectedDevice.deviceType?.toUpperCase() === 'APP' ? 'Mobile App / PWA' : 'Web Browser'}
                   </span>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <span className="text-slate-400 block mb-0.5">Dòng máy & Hệ điều hành</span>
+                  <span className="text-slate-500 block mb-0.5">Dòng máy & Hệ điều hành</span>
                   <span className="font-semibold text-slate-800">
                     {selectedDevice.osVersion || 'Chưa rõ'}
                   </span>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <span className="text-slate-400 block mb-0.5">Trình duyệt / Ứng dụng</span>
+                  <span className="text-slate-500 block mb-0.5">Trình duyệt / Ứng dụng</span>
                   <span className="font-semibold text-slate-800">
                     {selectedDevice.appVersion || 'Web Browser'}
                   </span>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <span className="text-slate-400 block mb-0.5">Ngôn ngữ mặc định</span>
+                  <span className="text-slate-500 block mb-0.5">Ngôn ngữ mặc định</span>
                   <span className="font-semibold text-slate-800 uppercase">
                     {selectedDevice.preferredLanguage || 'vi'}
                   </span>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <span className="text-slate-400 block mb-0.5">Trạng thái</span>
+                  <span className="text-slate-500 block mb-0.5">Trạng thái</span>
                   <span className={`font-semibold ${selectedDevice.online ? 'text-emerald-600' : 'text-slate-500'}`}>
                     {selectedDevice.online ? '🟢 Đang trực tuyến' : '⚪ Ngoại tuyến'}
                   </span>
@@ -581,13 +581,13 @@ export default function CmsDevicesPage() {
 
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <span className="text-slate-400 block mb-0.5">Tổng lượt nghe audio</span>
+                  <span className="text-slate-500 block mb-0.5">Tổng lượt nghe audio</span>
                   <span className="text-base font-bold text-slate-900">
                     {formatNumber.format(selectedDevice.totalPlaybacks)}
                   </span>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <span className="text-slate-400 block mb-0.5">Phiên định vị GPS</span>
+                  <span className="text-slate-500 block mb-0.5">Phiên định vị GPS</span>
                   <span className="text-base font-bold text-slate-900">
                     {formatNumber.format(selectedDevice.totalSessions)}
                   </span>
@@ -596,10 +596,10 @@ export default function CmsDevicesPage() {
 
               <div className="space-y-1.5 pt-1 text-slate-600">
                 <p>
-                  <span className="text-slate-400">Đăng ký lần đầu:</span> {formatDateTime(selectedDevice.createdAt)}
+                  <span className="text-slate-500">Đăng ký lần đầu:</span> {formatDateTime(selectedDevice.createdAt)}
                 </p>
                 <p>
-                  <span className="text-slate-400">Hoạt động gần nhất:</span> {formatDateTime(selectedDevice.lastSeenAt)}
+                  <span className="text-slate-500">Hoạt động gần nhất:</span> {formatDateTime(selectedDevice.lastSeenAt)}
                 </p>
               </div>
             </div>

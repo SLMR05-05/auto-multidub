@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { QrCode } from 'lucide-react';
+import { CameraOff, QrCode } from 'lucide-react';
 
 interface Props {
   onDetected: (code: string) => void;
@@ -69,8 +69,8 @@ export default function VisitorQrScanner({ onDetected }: Props) {
 
   if (supported === false) {
     return (
-      <div className="rounded-2xl bg-slate-800 p-4 text-sm text-slate-300">
-        <QrCode aria-hidden="true" className="inline w-4 h-4 mr-1" />
+      <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-600">
+        <CameraOff className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
         Trình duyệt không hỗ trợ quét QR tự động. Vui lòng nhập mã thủ công bên dưới.
       </div>
     );
@@ -78,16 +78,21 @@ export default function VisitorQrScanner({ onDetected }: Props) {
 
   return (
     <div className="space-y-2">
-      <div className="relative overflow-hidden rounded-2xl bg-black">
-        <video ref={videoRef} className="w-full" playsInline aria-label="Khung hình camera quét mã QR" />
+      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-slate-800 bg-[#0d1f1a]">
+        <video ref={videoRef} className="h-full w-full object-cover" playsInline aria-label="Khung hình camera quét mã QR" />
         {scanning && (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="h-48 w-48 border-2 border-emerald-400 rounded-lg" />
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
+            <div className="h-44 w-44 rounded-2xl border-2 border-emerald-400 shadow-[0_0_0_9999px_rgba(13,31,26,0.35)]" />
+          </div>
+        )}
+        {!scanning && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/60">
+            <QrCode className="h-9 w-9" aria-hidden="true" />
+            <p className="text-xs font-medium" role="status">{error ? 'Camera không khả dụng' : 'Đang mở camera…'}</p>
           </div>
         )}
       </div>
-      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-      {!scanning && !error && <p role="status" className="text-sm text-slate-300">Đang mở camera…</p>}
+      {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
     </div>
   );
 }

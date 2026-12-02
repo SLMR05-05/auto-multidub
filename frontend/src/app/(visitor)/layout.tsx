@@ -14,16 +14,23 @@ export default function VisitorLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col min-h-screen bg-slate-100">
+    <div className="visitor-shell flex min-h-screen flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-xl focus:bg-emerald-800 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+      >
+        Bỏ qua điều hướng, đến nội dung
+      </a>
       <AuthHydrator />
       <SwRegister />
       <DevicePresenceTracker />
       <TrackingSessionTracker />
       <VisitorHeader />
-      <main className="flex-1"><VisitorCatalogProvider>{children}</VisitorCatalogProvider></main>
+      <main id="main-content" className="flex-1">
+        <VisitorCatalogProvider>{children}</VisitorCatalogProvider>
+      </main>
       <MiniPlayer />
       <FloatingMic />
-      {/* Mobile-only Bottom Navigation Bar */}
       <div className="md:hidden">
         <VisitorNavbar />
       </div>

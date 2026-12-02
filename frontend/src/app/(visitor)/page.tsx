@@ -13,15 +13,16 @@ import {
   Volume2,
   Search,
   MapPin,
-  ExternalLink,
   ChevronRight,
   Heart,
-  Navigation,
   Compass,
   Info,
-  Layers,
+  Settings,
+  Navigation,
 } from 'lucide-react';
 import Link from 'next/link';
+
+const PLACEHOLDER = '/images/poi-placeholder.svg';
 
 export default function VisitorHomePage() {
   return <VisitorCatalogContent>{(catalog) => <VisitorHomePageContent {...catalog} />}</VisitorCatalogContent>;
@@ -37,13 +38,8 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
   const toggleAutoPlay = useSettingsStore((s) => s.setAutoPlay);
   const { isFavorite, toggleFavorite } = useFavoriteStore();
 
-  const handleSelectPoi = (poi: Poi) => {
-    setSelectedId(poi.id);
-  };
-
-  const handlePlayPoi = (poi: Poi) => {
-    playPoi(poi, true);
-  };
+  const handleSelectPoi = (poi: Poi) => setSelectedId(poi.id);
+  const handlePlayPoi = (poi: Poi) => playPoi(poi, true);
 
   const filteredPois = pois.filter((poi) => {
     const matchSearch = poi.name.toLowerCase().includes(search.toLowerCase());
@@ -54,71 +50,76 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
   const selectedPoi = filteredPois.find((poi) => poi.id === selectedId) ?? filteredPois[0] ?? null;
 
   return (
-    <div className="relative flex min-h-[calc(100dvh-4rem)] flex-col bg-slate-900 md:flex-row">
-      {/* Mobile Top Header Bar (< md) */}
-      <header className="relative z-30 flex shrink-0 items-center justify-between gap-2 bg-slate-950 px-3 py-2.5 md:hidden">
+    <div className="relative flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-[calc(100dvh-4rem)] md:flex-row">
+      <h1 className="sr-only">Auto-Narration — Bản đồ thuyết minh Quận 4</h1>
+      <header className="relative z-30 flex shrink-0 items-center justify-between gap-2 bg-[#12231e] px-3.5 py-2.5 md:hidden">
         <div className="min-w-0">
-          <h1 className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-white">
-            <span className="w-2.5 h-2.5 shrink-0 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-400">Quận 4 · TP.HCM</p>
+          <p className="flex min-w-0 items-center gap-1.5 text-[15px] font-extrabold text-white">
+            <Compass className="h-4 w-4 text-emerald-400" aria-hidden="true" />
             <span className="truncate">Auto-Narration</span>
-          </h1>
-          <p className="truncate text-[10px] text-slate-400">Quận 4 · Khánh Hội – Vĩnh Hội – Xóm Chiếu</p>
+          </p>
         </div>
 
-        {/* Công tắc tự động phát GPS (FR-NAR-12) */}
-        <div className="pointer-events-auto flex shrink-0 items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900/90 px-2.5 py-1.5 shadow backdrop-blur-md">
-          <Radio className={`w-3.5 h-3.5 ${autoPlayEnabled ? 'text-emerald-400 animate-pulse' : 'text-slate-500'}`} aria-hidden="true" />
-          <span className="text-[10px] font-medium text-slate-100">Tự động</span>
-          <button
-            onClick={() => toggleAutoPlay(!autoPlayEnabled)}
-            role="switch"
-            aria-checked={autoPlayEnabled}
-            aria-label={autoPlayEnabled ? 'Tắt tự động phát khi đến gần' : 'Bật tự động phát khi đến gần'}
-            title="Bật/Tắt tự động kích hoạt âm thanh khi đến gần"
-            className={`relative h-6 w-10 shrink-0 rounded-full p-0.5 transition-colors ${
-              autoPlayEnabled ? 'bg-emerald-600' : 'bg-slate-700'
-            }`}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 py-1 pl-2.5 pr-1.5">
+            <Radio className={`h-3.5 w-3.5 ${autoPlayEnabled ? 'text-emerald-400' : 'text-white/40'}`} aria-hidden="true" />
+            <span className="text-[11px] font-semibold text-white/80">Tự động</span>
+            <button
+              onClick={() => toggleAutoPlay(!autoPlayEnabled)}
+              role="switch"
+              aria-checked={autoPlayEnabled}
+              aria-label={autoPlayEnabled ? 'Tắt tự động phát khi đến gần' : 'Bật tự động phát khi đến gần'}
+              title="Bật/Tắt tự động kích hoạt âm thanh khi đến gần"
+              className={`relative h-6 w-10 shrink-0 rounded-full p-0.5 transition-colors ${
+                autoPlayEnabled ? 'bg-emerald-600' : 'bg-white/20'
+              }`}
+            >
+              <span
+                className={`block h-5 w-5 rounded-full bg-white shadow-md transition-transform ${autoPlayEnabled ? 'translate-x-4' : 'translate-x-0'}`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+          <Link
+            href="/settings"
+            className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-white/5 text-white/75"
+            aria-label="Cài đặt trải nghiệm"
           >
-            <span className={`block h-5 w-5 rounded-full bg-white shadow-md transition-transform ${autoPlayEnabled ? 'translate-x-4' : 'translate-x-0'}`} aria-hidden="true"></span>
-          </button>
+            <Settings className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </div>
       </header>
 
-      {/* Desktop Left Sidebar (>= md) */}
-      <aside className="hidden md:flex flex-col w-96 lg:w-[420px] bg-slate-900 border-r border-slate-800 text-white shrink-0 h-[calc(100vh-4rem)] z-20 shadow-xl overflow-hidden">
-        {/* Sidebar Header & Search */}
-        <div className="p-4 border-b border-slate-800 bg-slate-900/95 space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-bold text-base text-white flex items-center gap-2">
-                <Compass className="w-4 h-4 text-emerald-400" />
-                Khám phá Quận 4
-              </h2>
-              <p className="text-[11px] text-slate-400">Thuyết minh tự động định vị GPS</p>
+      <aside className="z-20 hidden h-[calc(100vh-4rem)] w-96 shrink-0 flex-col overflow-hidden border-r border-white/10 bg-[#12231e] text-white shadow-xl md:flex xl:w-[420px]">
+        <div className="space-y-3 border-b border-white/10 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-400">Cẩm nang số · Quận 4</p>
+              <p className="mt-1 font-display text-[26px] font-semibold leading-tight text-white">Khám phá Quận 4</p>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-white/55">Thuyết minh tự động theo GPS và mã QR.</p>
             </div>
 
-            {/* GPS Auto-play switch */}
-            <div className="flex items-center gap-1.5 bg-slate-800 px-2.5 py-1 rounded-full border border-slate-700">
-              <Radio className={`w-3 h-3 ${autoPlayEnabled ? 'text-emerald-400 animate-pulse' : 'text-slate-500'}`} />
-              <span className="text-[10px] text-slate-300 font-medium">GPS Auto</span>
+            <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1">
+              <Radio className={`h-3 w-3 ${autoPlayEnabled ? 'text-emerald-400' : 'text-white/40'}`} aria-hidden="true" />
+              <span className="text-[11px] font-semibold text-white/70">GPS</span>
               <button
                 onClick={() => toggleAutoPlay(!autoPlayEnabled)}
                 role="switch"
                 aria-checked={autoPlayEnabled}
                 aria-label={autoPlayEnabled ? 'Tắt tự động phát GPS' : 'Bật tự động phát GPS'}
-                className={`w-7 h-4 flex items-center rounded-full p-0.5 transition-colors ${
-                  autoPlayEnabled ? 'bg-emerald-600 justify-end' : 'bg-slate-600 justify-start'
+                className={`flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${
+                  autoPlayEnabled ? 'justify-end bg-emerald-500' : 'justify-start bg-white/20'
                 }`}
               >
-                <div className="w-3 h-3 rounded-full bg-white shadow-sm"></div>
+                <span className="h-3 w-3 rounded-full bg-white shadow-sm" aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          {/* Search Bar */}
           <div className="relative">
             <label htmlFor="visitor-search" className="sr-only">Tìm kiếm điểm di tích, ẩm thực</label>
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" aria-hidden="true" />
             <input
               id="visitor-search"
               type="text"
@@ -126,31 +127,26 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
               autoComplete="off"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm kiếm điểm di tích, ẩm thực..."
-              className="w-full pl-9 pr-3 py-2 bg-slate-800/90 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
+              placeholder="Tìm điểm di tích, quán ăn…"
+              className="w-full rounded-xl border border-white/15 bg-white/5 py-2.5 pl-9 pr-3 text-[13px] text-white outline-none transition-colors placeholder:text-white/35 hover:border-white/25 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
             />
           </div>
 
-          {/* Ward filter pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-[11px]">
+          <div className="scrollbar-none flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[12px]">
             <button
               onClick={() => setSelectedWard('ALL')}
-              className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-colors ${
-                selectedWard === 'ALL'
-                  ? 'bg-emerald-700 text-white shadow'
-                  : 'bg-slate-800 text-slate-400 hover:text-white'
+              className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 font-semibold transition-colors ${
+                selectedWard === 'ALL' ? 'bg-emerald-600 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white'
               }`}
             >
-              Tất cả ({pois.length})
+              Tất cả · {pois.length}
             </button>
             {wards.map((w) => (
               <button
                 key={w.id}
                 onClick={() => setSelectedWard(w.id)}
-                className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-colors ${
-                  selectedWard === w.id
-                    ? 'bg-emerald-700 text-white shadow'
-                    : 'bg-slate-800 text-slate-400 hover:text-white'
+                className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 font-semibold transition-colors ${
+                  selectedWard === w.id ? 'bg-emerald-600 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 P. {w.name}
@@ -159,123 +155,147 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
           </div>
         </div>
 
-        {/* Selected POI Spotlight Card on Desktop */}
         {selectedPoi && (
-          <div className="p-4 bg-gradient-to-b from-slate-800/90 to-slate-800/40 border-b border-slate-700/80">
+          <div className="border-b border-white/10 bg-white/[0.035] p-4">
             <div className="flex items-start gap-3">
-              <div className="relative w-20 h-20 rounded-xl overflow-hidden shrink-0 shadow-md">
+              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl">
                 <img
-                  src={selectedPoi.images?.[0]?.imageUrl || 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=400&q=80'}
+                  src={selectedPoi.images?.[0]?.imageUrl || PLACEHOLDER}
                   alt={selectedPoi.name}
-                  className="w-full h-full object-cover"
+                  width="80"
+                  height="80"
+                  loading="lazy"
+                  className="h-full w-full object-cover"
                 />
                 <button
                   onClick={() => toggleFavorite(selectedPoi.id)}
-                  className="absolute top-1 right-1 w-6 h-6 rounded-full bg-slate-950/60 backdrop-blur-xs flex items-center justify-center text-white hover:text-rose-400 transition-colors"
+                  className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-[#0d1f1a]/70 text-white backdrop-blur-sm transition-colors hover:text-rose-300"
                   title="Yêu thích"
+                  aria-label={isFavorite(selectedPoi.id) ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
                 >
-                  <Heart
-                    className={`w-3.5 h-3.5 ${
-                      isFavorite(selectedPoi.id) ? 'fill-rose-500 text-rose-500' : 'text-white'
-                    }`}
-                  />
+                  <Heart className={`h-3.5 w-3.5 ${isFavorite(selectedPoi.id) ? 'fill-rose-400 text-rose-400' : ''}`} aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5 mb-1">
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              <div className="min-w-0 flex-1">
+                <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-full border border-emerald-400/30 bg-emerald-400/15 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
                     {selectedPoi.ward?.name || 'Quận 4'}
                   </span>
-                  <span className="text-[10px] text-slate-400">Bán kính {selectedPoi.radiusMeters}m</span>
+                  <span className="text-[12px] text-white/55">Bán kính {selectedPoi.radiusMeters}m</span>
                 </div>
-                <h3 className="font-bold text-sm text-white line-clamp-1">{selectedPoi.name}</h3>
-                <p className="text-[11px] text-slate-300 line-clamp-2 mt-1">
+                <h3 className="line-clamp-1 text-[15px] font-bold text-white">{selectedPoi.name}</h3>
+                <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-white/55">
                   {selectedPoi.translations?.[0]?.description}
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-700/60">
+            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
               <button
                 onClick={() => handlePlayPoi(selectedPoi)}
-                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs shadow-md transition-colors"
+                className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-700 active:translate-y-0"
               >
-                <Volume2 className="w-3.5 h-3.5" />
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
                 Nghe ngay
               </button>
-
               <Link
                 href={`/poi/${selectedPoi.id}`}
-                className="flex items-center justify-center gap-1 py-2 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold text-xs transition-colors"
+                className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white"
               >
-                <Info className="w-3.5 h-3.5" />
+                <Info className="h-4 w-4" aria-hidden="true" />
                 Xem chi tiết
               </Link>
             </div>
           </div>
         )}
 
-        {/* POI List Feed */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-2">
-          <div className="flex items-center justify-between px-1 mb-1 text-[11px] text-slate-400">
-            <span>Danh sách điểm đến ({filteredPois.length})</span>
-            <span>Bán kính 20 - 300m</span>
+        <div className="flex-1 space-y-2 overflow-y-auto p-3">
+          <div className="mb-1 flex items-center justify-between px-1 text-[12px] text-white/55">
+            <span>Điểm đến ({filteredPois.length})</span>
+            <span>Bán kính 20–300m</span>
           </div>
+
+          {filteredPois.length === 0 && (
+            <div className="rounded-2xl border border-dashed border-white/15 px-4 py-8 text-center">
+              <MapPin className="mx-auto h-6 w-6 text-white/25" aria-hidden="true" />
+              <p className="mt-2 text-sm font-semibold text-white/75">Không tìm thấy điểm phù hợp</p>
+              <button
+                onClick={() => { setSearch(''); setSelectedWard('ALL'); }}
+                className="mt-2 text-xs font-semibold text-emerald-400 underline underline-offset-2"
+              >
+                Xóa bộ lọc
+              </button>
+            </div>
+          )}
 
           {filteredPois.map((poi) => {
             const isSelected = selectedPoi?.id === poi.id;
             return (
               <div
                 key={poi.id}
-                onClick={() => handleSelectPoi(poi)}
-                className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-3 ${
+                className={`flex w-full items-center gap-2 rounded-xl border p-2.5 transition ${
                   isSelected
-                    ? 'bg-slate-800 border-emerald-500/80 shadow-md ring-1 ring-emerald-500/30'
-                    : 'bg-slate-800/40 border-slate-800 hover:bg-slate-800/80 hover:border-slate-700'
+                    ? 'border-emerald-400/60 bg-white/[0.07] ring-1 ring-emerald-400/25'
+                    : 'border-transparent bg-white/[0.025] hover:border-white/10 hover:bg-white/[0.05]'
                 }`}
               >
-                <img
-                  src={poi.images?.[0]?.imageUrl || 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=200&q=80'}
-                  alt={poi.name}
-                  width="48"
-                  height="48"
-                  loading="lazy"
-                  className="w-12 h-12 rounded-lg object-cover shrink-0"
-                />
+                <button
+                  type="button"
+                  onClick={() => handleSelectPoi(poi)}
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  aria-pressed={isSelected}
+                  aria-label={`Chọn ${poi.name}`}
+                >
+                  <img
+                    src={poi.images?.[0]?.imageUrl || PLACEHOLDER}
+                    alt=""
+                    width="52"
+                    height="52"
+                    loading="lazy"
+                    className="h-[52px] w-[52px] shrink-0 rounded-lg object-cover"
+                  />
 
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 mb-0.5">
-                    <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-slate-700 text-slate-300">
-                      {poi.ward?.name ?? 'Quận 4'}
+                  <span className="min-w-0 flex-1">
+                    <span className="mb-0.5 flex items-center gap-1.5">
+                      <span className="rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold text-white/60">
+                        {poi.ward?.name ?? 'Quận 4'}
+                      </span>
+                      {poi.busStop && <span className="truncate text-[11px] text-white/55">Trạm {poi.busStop.name}</span>}
                     </span>
-                    {poi.busStop && <span className="text-[10px] text-slate-400 truncate">Trạm {poi.busStop.name}</span>}
-                  </div>
-                  <h4 className="font-semibold text-xs text-white truncate">{poi.name}</h4>
-                  <p className="text-[10px] text-slate-400 truncate mt-0.5">
-                    {poi.busStop ? `Gần ${poi.busStop.name}` : `Bán kính phát: ${poi.radiusMeters}m`}
-                  </p>
-                </div>
+                    <span className="block truncate text-[13px] font-semibold text-white">{poi.name}</span>
+                    <span className="mt-0.5 block truncate text-[12px] text-white/55">
+                      {poi.busStop ? `Gần ${poi.busStop.name}` : `Bán kính phát ${poi.radiusMeters}m`}
+                    </span>
+                  </span>
+                </button>
 
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handlePlayPoi(poi);
-                  }}
-                  className="w-8 h-8 rounded-lg bg-emerald-600/20 hover:bg-emerald-700 text-emerald-400 hover:text-white flex items-center justify-center transition-colors shrink-0"
+                  type="button"
+                  onClick={() => handlePlayPoi(poi)}
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-400/10 text-emerald-400 transition-colors hover:bg-emerald-600 hover:text-white"
                   title="Nghe điểm này"
-                  aria-label="Nghe điểm này"
+                  aria-label={`Nghe thuyết minh ${poi.name}`}
                 >
-                  <Volume2 className="w-3.5 h-3.5" />
+                  <Volume2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             );
           })}
         </div>
+
+        <div className="border-t border-white/10 p-3">
+          <Link
+            href="/list"
+            className="flex items-center justify-between rounded-xl px-2 py-2 text-[12px] font-semibold text-white/55 transition-colors hover:bg-white/5 hover:text-white"
+          >
+            <span className="flex items-center gap-2"><Navigation className="h-3.5 w-3.5" aria-hidden="true" /> Xem danh sách đầy đủ</span>
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
       </aside>
 
-      {/* Main Map (Full screen on mobile, Flex-1 on desktop) */}
-      <div className="relative h-[calc(100dvh-7.5rem)] flex-1 overflow-hidden md:h-[calc(100vh-4rem)]">
+      <div className="relative h-[calc(100dvh-8.5rem)] flex-1 overflow-hidden md:h-[calc(100vh-4rem)]">
         <MapView
           pois={filteredPois}
           selectedPoi={selectedPoi}
