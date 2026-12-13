@@ -1,3 +1,5 @@
+import { useSettingsStore } from '@/stores/settingsStore';
+import { useLanguageStore } from '@/stores/languageStore';
 import { create } from 'zustand';
 import { ConversationMessage } from '@/types';
 
@@ -35,7 +37,7 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
   startListening: () => set({ isListening: true }),
   stopListening: () => set({ isListening: false }),
 
-  sendMessage: async (text: string, currentPoiId?: number, langCode = 'vi') => {
+  sendMessage: async (text: string, currentPoiId?: number, langCode = useLanguageStore.getState().currentLang) => {
     if (!text.trim()) return;
 
     const userMsg: ConversationMessage = {
@@ -125,7 +127,8 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
       if (typeof window !== 'undefined' && 'speechSynthesis' in window && fullText) {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(fullText);
-        utterance.lang = langCode === 'vi' ? 'vi-VN' : 'en-US';
+        utterance.rate = useSettingsStore.getState().ttsSpeed;
+        utterance.lang = useLanguageStore.getState().languages.find((item) => item.code === langCode)?.localeTts ?? langCode;
         utterance.onend = () => set({ isSpeaking: false });
         utterance.onerror = () => set({ isSpeaking: false });
         window.speechSynthesis.speak(utterance);

@@ -22,6 +22,7 @@ public class IngestDtos {
             LocalDateTime endTime,
             @Min(0) Integer listenedSeconds,
             Boolean completed,
+            Boolean progress,
             String deviceType,
             String osVersion
     ) {

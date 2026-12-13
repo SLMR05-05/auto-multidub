@@ -1,6 +1,8 @@
 'use client';
 
 import { create } from 'zustand';
+import { useLanguageStore } from '@/stores/languageStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import type { Poi, AudioMode } from '@/types';
 import * as offlineDb from '@/lib/offlineDb';
 import { apiUrl } from '@/services/api';
@@ -87,6 +89,8 @@ export function getClientPlatform() {
 }
 
 async function reportPlayback(log: {
+  id: string;
+  deviceId: string;
   poiId: number;
   triggerType: 'MANUAL' | 'GPS' | 'QR';
   audioMode: 'PRERECORDED' | 'TTS';
@@ -101,8 +105,9 @@ async function reportPlayback(log: {
     const payload = {
       logs: [
         {
-          id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
-          deviceId: getDeviceId(),
+          id: log.id,
+          deviceId: log.deviceId,
+          progress: true,
           poiId: log.poiId,
           triggerType: log.triggerType,
           audioMode: log.audioMode,
@@ -117,15 +122,64 @@ async function reportPlayback(log: {
         },
       ],
     };
-    await fetch(apiUrl('/api/v1/app/playback-logs'), {
+    const response = await fetch(apiUrl('/api/v1/app/playback-logs'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
       keepalive: true,
     });
-  } catch {
-    // Fail silently so telemetry never interferes with player UI
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const result = await response.json();
+    if (!result.accepted && !result.duplicates) throw new Error('Playback log rejected');
+    if ('BroadcastChannel' in window) {
+      const channel = new BroadcastChannel('seminar.playback');
+      channel.postMessage('saved');
+      channel.close();
+    }
+    return true;
+  } catch (error) {
+    console.warn('Không lưu được nhật ký phát.', error);
+    return false;
   }
+}
+
+// The offline archive uses audio/{poiId}/audio.{format}. Never match a numeric
+// URL suffix across caches: it can refer to a photo, another POI or an API response.
+async function offlineAudio(poi: Poi): Promise<Blob | undefined> {
+  const source = poi.audios?.[0];
+  if (!source || navigator.onLine) return;
+  try {
+    const path = `audio/${poi.id}/audio.${source.format || 'mp3'}`;
+    for (const pkg of await offlineDb.getAllPackages()) {
+      if (pkg.languageCode !== source.languageCode || !pkg.files?.includes(path)) continue;
+      const file = await offlineDb.getFile(pkg.id, path);
+      if (file) return file;
+    }
+  } catch { /* The original media URL can still be cached by the service worker. */ }
+}
+
+// Voices may arrive asynchronously on the first visit.
+async function findVoice(locale: string) {
+  const synth = window.speechSynthesis;
+  const normalize = (tag: string) => tag.replaceAll('_', '-').toLowerCase();
+  const target = normalize(locale);
+  function match() {
+    const voices = synth.getVoices();
+    return voices.find(v => normalize(v.lang) === target)
+      ?? voices.find(v => normalize(v.lang).split('-')[0] === target.split('-')[0]);
+  }
+  const voice = match();
+  if (voice) return voice;
+  return new Promise<SpeechSynthesisVoice | undefined>(resolve => {
+    function finish() {
+      window.clearTimeout(timeout);
+      synth.removeEventListener('voiceschanged', changed);
+      resolve(match());
+    }
+    function changed() { if (match()) finish(); }
+    const timeout = window.setTimeout(finish, 1500);
+    synth.addEventListener('voiceschanged', changed);
+  });
 }
 
 interface PlayerState {
@@ -135,12 +189,12 @@ interface PlayerState {
   progress: number;
   currentTime: number;
   duration: number;
-  playbackRate: number;
   error: string | null;
   autoPlayEnabled: boolean;
   cooldowns: Record<number, number>;
 
   playPoi: (poi: Poi, manual?: boolean, trigger?: 'MANUAL' | 'GPS' | 'QR', qrCode?: string) => void;
+  preparePoi: (poi: Poi) => void;
   pause: () => void;
   resume: () => void;
   stop: () => void;
@@ -153,7 +207,11 @@ interface PlayerState {
 export const usePlayerStore = create<PlayerState>((set, get) => {
   let audio: HTMLAudioElement | null = null;
   let speech: SpeechSynthesisUtterance | null = null;
+  let speechOffset = 0;
+  let speechPaused = false;
   let generation = 0;
+  let selection = 0;
+  let objectUrl: string | null = null;
   const audioQueue: { poi: Poi; priority: number; enqueuedAt: number }[] = [];
 
   let activeSession: {
@@ -162,39 +220,75 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     mode: 'PRERECORDED' | 'TTS';
     start: Date;
     qrCode?: string;
-    reported: boolean;
+    id: string;
+    deviceId: string;
+    elapsedMs: number;
+    runningSince?: number;
+    sentSeconds: number;
+    finished: boolean;
   } | null = null;
+  let progressTimer: number | undefined;
 
-  function flushPlayback(completed = false) {
-    if (!activeSession || activeSession.reported) return;
+  // Count time actually playing, excluding pauses, buffering and seeks.
+  function startClock() {
+    if (!activeSession || activeSession.finished || activeSession.runningSince !== undefined) return;
+    activeSession.runningSince = performance.now();
+    progressTimer = window.setInterval(() => reportProgress(false), 500);
+  }
+
+  function stopClock() {
+    if (progressTimer !== undefined) window.clearInterval(progressTimer);
+    progressTimer = undefined;
+    if (activeSession?.runningSince !== undefined) {
+      activeSession.elapsedMs += performance.now() - activeSession.runningSince;
+      activeSession.runningSince = undefined;
+    }
+  }
+
+  function reportProgress(force: boolean, completed = false) {
     const session = activeSession;
-    session.reported = true;
-    const listened = Math.round(audio ? audio.currentTime : get().currentTime);
-    if (listened < 2 && !completed) return;
-
+    if (!session || session.finished) return;
+    const running = session.runningSince === undefined ? 0 : performance.now() - session.runningSince;
+    const seconds = Math.floor((session.elapsedMs + running) / 1000);
+    if (!completed && (seconds < 2 || seconds <= session.sentSeconds)) return;
+    if (!force && session.sentSeconds > 0 && seconds < session.sentSeconds + 3) return;
+    const previous = session.sentSeconds;
+    session.sentSeconds = seconds;
+    session.finished = completed;
     const translation = session.poi.translations?.[0];
-    const lang = translation?.languageCode ?? 'vi';
+    const lang = session.mode === 'PRERECORDED'
+      ? session.poi.audios?.[0]?.languageCode ?? translation?.languageCode ?? 'vi'
+      : translation?.languageCode ?? 'vi';
 
     void reportPlayback({
+      id: session.id,
+      deviceId: session.deviceId,
       poiId: session.poi.id,
       triggerType: session.trigger,
       audioMode: session.mode,
       languageCode: lang,
       qrCode: session.qrCode,
       startTime: session.start,
-      listenedSeconds: completed && Number.isFinite(audio?.duration) ? Math.round(audio!.duration) : listened,
+      listenedSeconds: seconds,
       completed,
+    }).then((saved) => {
+      if (!saved && session.sentSeconds === seconds) session.sentSeconds = previous;
     });
   }
 
-  if (typeof window !== 'undefined') {
-    window.addEventListener('beforeunload', () => flushPlayback(false));
-    window.addEventListener('pagehide', () => flushPlayback(false));
+  function flushPlayback(completed = false) {
+    stopClock();
+    reportProgress(true, completed);
   }
 
-  function release() {
-    flushPlayback(false);
-    activeSession = null;
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', () => reportProgress(true));
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) reportProgress(true);
+    });
+  }
+
+  function releaseAudio() {
     generation += 1;
     if (audio) {
       const previous = audio;
@@ -203,6 +297,16 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       previous.removeAttribute('src');
       previous.load();
     }
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+      objectUrl = null;
+    }
+  }
+
+  function release() {
+    flushPlayback(false);
+    activeSession = null;
+    releaseAudio();
     if (speech) {
       speech = null;
       window.speechSynthesis.cancel();
@@ -210,6 +314,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
   }
 
   function markStarted(poi: Poi) {
+    startClock();
     set((state) => {
       const cooldowns = { ...state.cooldowns, [poi.id]: Date.now() };
       try { localStorage.setItem('seminar.cooldowns', JSON.stringify(cooldowns)); } catch { /* ignore */ }
@@ -217,31 +322,87 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     });
   }
 
-  function startSpeech(poi: Poi) {
-    const translation = poi.translations?.[0];
-    const text = translation?.narrationScript.trim();
+  function applyRate(player: HTMLAudioElement) {
+    const rate = useSettingsStore.getState().ttsSpeed;
+    player.defaultPlaybackRate = rate;
+    player.playbackRate = rate;
+    player.preservesPitch = true;
+  }
+
+  async function startSpeech(poi: Poi, offset = 0) {
+    const session = activeSession;
+    const { currentLang, languages } = useLanguageStore.getState();
+    const translation = poi.translations?.find(item => item.languageCode === currentLang);
+    const locale = languages.find(item => item.code === currentLang)?.localeTts || currentLang;
+    set({ audioMode: 'TTS', currentTime: 0, duration: 0, progress: offset ? get().progress : 0 });
+    if (!translation) {
+      set({ isPlaying: false, error: 'Chưa có bản thuyết minh cho ngôn ngữ này.' });
+      return;
+    }
+    const text = translation.narrationScript.trim();
     if (!text || !('speechSynthesis' in window)) {
       set({ isPlaying: false, error: 'Điểm này chưa có nội dung âm thanh khả dụng.' });
       return;
     }
-    const voice = new SpeechSynthesisUtterance(text);
-    voice.lang = translation?.languageCode ?? 'vi';
-    voice.rate = get().playbackRate;
+    const selectedVoice = await findVoice(locale);
+    if (!session || activeSession !== session || currentLang !== useLanguageStore.getState().currentLang) return;
+    if (!selectedVoice) {
+      set({ isPlaying: false, error: 'Thiết bị chưa có giọng đọc cho ngôn ngữ này. Hãy cài thêm giọng đọc hoặc chọn ngôn ngữ khác.' });
+      return;
+    }
+    const voice = new SpeechSynthesisUtterance(text.slice(offset));
+    voice.lang = selectedVoice.lang;
+    voice.voice = selectedVoice;
+    voice.rate = useSettingsStore.getState().ttsSpeed;
     speech = voice;
-    set({ audioMode: 'TTS', currentTime: 0, duration: 0, progress: 0 });
-    voice.onstart = () => { if (speech === voice) markStarted(poi); };
+    speechOffset = offset;
+    speechPaused = false;
+    voice.onboundary = event => {
+      if (speech === voice && event.charIndex >= 0 && event.charIndex < voice.text.length) {
+        speechOffset = offset + event.charIndex;
+        set({ progress: 100 * speechOffset / text.length });
+      }
+    };
+    voice.onstart = () => {
+      if (speech !== voice || speechPaused || !activeSession) return;
+      markStarted(poi);
+    };
     voice.onend = () => {
       if (speech !== voice) return;
       flushPlayback(true);
       speech = null;
       set({ isPlaying: false, progress: 100 });
+      playNext();
     };
     voice.onerror = () => {
       if (speech !== voice) return;
+      flushPlayback(false);
       speech = null;
       set({ isPlaying: false, error: 'Trình duyệt không thể đọc bài thuyết minh.' });
     };
+    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
     window.speechSynthesis.speak(voice);
+  }
+
+  function playNext() {
+    const now = Date.now();
+    while (audioQueue.length > 0 && now - audioQueue[0].enqueuedAt > 60000) audioQueue.shift();
+    const next = audioQueue.shift();
+    const request = selection;
+    if (next) {
+      setTimeout(() => {
+        if (request === selection) get().playPoi(next.poi, false, 'GPS');
+      }, 0);
+    }
+  }
+
+  // Web Speech applies speed changes to new utterances only.
+  function restartSpeech() {
+    if (!speech || !activeSession) return;
+    stopClock();
+    speech = null;
+    window.speechSynthesis.cancel();
+    startSpeech(activeSession.poi, speechOffset);
   }
 
   return {
@@ -251,7 +412,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     progress: 0,
     currentTime: 0,
     duration: 0,
-    playbackRate: 1,
     error: null,
     autoPlayEnabled: true,
     cooldowns: (typeof window !== 'undefined' ? (() => { try { return JSON.parse(localStorage.getItem('seminar.cooldowns') || '{}'); } catch { return {}; } })() : {}),
@@ -259,6 +419,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     isCooldown: (poiId) => {
       const lastPlayed = get().cooldowns[poiId];
       return lastPlayed != null && Date.now() - lastPlayed < 30 * 60 * 1000;
+    },
+
+    preparePoi: (poi) => {
+      get().stop();
+      const source = poi.audios?.[0];
+      set({ currentPoi: poi, audioMode: source ? 'PRERECORDED' : 'TTS', duration: source?.durationSeconds ?? 0 });
     },
 
     playPoi: async (poi, manual = false, trigger, qrCode) => {
@@ -275,37 +441,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       if (triggerType !== 'GPS') audioQueue.length = 0;
       if (!manual && triggerType === 'GPS' && get().isCooldown(poi.id)) return;
 
-      // Offline media resolution: prefer cached blob when offline
-      const source0 = poi.audios?.[0];
-      if (source0?.audioUrl && typeof caches !== 'undefined') {
-        try {
-          const basename = source0.audioUrl.split('/').pop();
-          if (basename) {
-            const cacheNames = await caches.keys();
-            for (const name of cacheNames) {
-              const cache = await caches.open(name);
-              const requests = await cache.keys();
-              const match = requests.find((r) => r.url.endsWith('/' + basename) || r.url.endsWith(basename));
-              if (match) {
-                const resp = await cache.match(match);
-                if (resp) {
-                  const blob = await resp.blob();
-                  source0.audioUrl = URL.createObjectURL(blob);
-                  break;
-                }
-              }
-            }
-            // IndexedDB fallback
-            if (source0.audioUrl && source0.audioUrl.startsWith('http')) {
-              const keys = await offlineDb.getAllPackages().catch(() => []);
-              for (const pkg of keys) {
-                const blob = await offlineDb.getFile(pkg.id, basename).catch(() => null);
-                if (blob) { source0.audioUrl = URL.createObjectURL(blob); break; }
-              }
-            }
-          }
-        } catch { /* ignore */ }
-      }
+      const request = ++selection;
+      const offlineFile = await offlineAudio(poi);
+      if (request !== selection) return;
 
       release();
       const source = poi.audios?.[0];
@@ -317,7 +455,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         mode,
         start: new Date(),
         qrCode,
-        reported: false,
+        id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+        deviceId: getDeviceId(),
+        elapsedMs: 0,
+        sentSeconds: 0,
+        finished: false,
       };
 
       set({
@@ -328,10 +470,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         startSpeech(poi);
         return;
       }
-      const player = new Audio(source.audioUrl);
+      if (offlineFile) objectUrl = URL.createObjectURL(offlineFile);
+      const player = new Audio(objectUrl ?? source.audioUrl);
       audio = player;
       const current = generation;
-      player.playbackRate = get().playbackRate;
+      applyRate(player);
       function updateProgress() {
         if (audio !== player || !Number.isFinite(player.duration) || player.duration <= 0) return;
         set({ currentTime: player.currentTime, duration: player.duration,
@@ -340,31 +483,34 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       player.addEventListener('loadedmetadata', updateProgress);
       player.addEventListener('timeupdate', updateProgress);
       player.addEventListener('playing', () => { if (audio === player) markStarted(poi); });
+      for (const event of ['pause', 'waiting', 'seeking']) {
+        player.addEventListener(event, () => { if (audio === player) stopClock(); });
+      }
+      player.addEventListener('seeked', () => {
+        if (audio === player && !player.paused && !player.ended) startClock();
+      });
       player.addEventListener('ended', () => {
         if (audio === player) {
           flushPlayback(true);
           set({ isPlaying: false });
-          // process queued GPS items (TTL 60s)
-          const now = Date.now();
-          while (audioQueue.length > 0 && now - audioQueue[0].enqueuedAt > 60000) audioQueue.shift();
-          const next = audioQueue.shift();
-          if (next) {
-            setTimeout(() => get().playPoi(next.poi, false, 'GPS'), 0);
-          }
+          playNext();
         }
       });
-      player.addEventListener('error', () => {
-        if (audio !== player) return;
-        release();
+      function fallbackToSpeech() {
+        if (audio !== player || !activeSession) return;
+        // Only detach the failed audio element. Keep the POI, trigger and QR session.
+        stopClock();
+        releaseAudio();
+        activeSession.mode = 'TTS';
         startSpeech(poi);
-      });
+      }
+      player.addEventListener('error', fallbackToSpeech);
       void player.play().catch((failure: unknown) => {
         if (generation !== current || audio !== player) return;
         if (failure instanceof DOMException && failure.name === 'NotAllowedError') {
           set({ isPlaying: false, error: 'Bấm Phát để cho phép trình duyệt mở âm thanh.' });
         } else if (player.error) {
-          release();
-          startSpeech(poi);
+          fallbackToSpeech();
         } else {
           set({ isPlaying: false, error: 'Không phát được âm thanh. Vui lòng thử lại.' });
         }
@@ -372,17 +518,31 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     },
 
     pause: () => {
+      flushPlayback();
       audio?.pause();
-      if (speech) window.speechSynthesis.pause();
+      if (speech) {
+        speechPaused = true;
+        window.speechSynthesis.pause();
+      }
       set({ isPlaying: false });
     },
     resume: () => {
+      if (activeSession?.finished) {
+        void get().playPoi(activeSession.poi, true);
+        return;
+      }
       const player = audio;
       if (player) {
         void player.play().catch(() => {
           if (audio === player) set({ isPlaying: false, error: 'Không thể tiếp tục phát âm thanh.' });
         });
       } else if (speech) {
+        if (speech.rate !== useSettingsStore.getState().ttsSpeed) {
+          restartSpeech();
+          return;
+        }
+        speechPaused = false;
+        startClock();
         window.speechSynthesis.resume();
         set({ isPlaying: true });
       } else {
@@ -391,6 +551,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       }
     },
     stop: () => {
+      selection += 1;
+      audioQueue.length = 0;
       release();
       set({ isPlaying: false, currentPoi: null, currentTime: 0, duration: 0, progress: 0, error: null });
     },
@@ -400,8 +562,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       }
     },
     setPlaybackRate: (rate) => {
-      if (audio) audio.playbackRate = rate;
-      set({ playbackRate: rate });
+      const settings = useSettingsStore.getState();
+      if (!Number.isFinite(rate) || rate < 0.8 || rate > 1.5 || settings.ttsSpeed === rate) return;
+      settings.setTtsSpeed(rate);
+      if (audio) applyRate(audio);
+      if (speech && !speechPaused) restartSpeech();
     },
     toggleAutoPlay: () => set((state) => ({ autoPlayEnabled: !state.autoPlayEnabled })),
   };

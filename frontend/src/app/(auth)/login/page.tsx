@@ -1,10 +1,12 @@
 'use client';
 
+import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
 import { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 
 function LoginForm() {
+  const t = useVisitorTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get('callbackUrl') || '/';
@@ -19,43 +21,44 @@ function LoginForm() {
     try {
       await login(email, password);
       router.replace(callbackUrl);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Đăng nhập thất bại');
+    } catch {
+      setError("Đăng nhập thất bại");
     }
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl bg-white p-6 shadow-sm border">
-      <h2 className="text-lg font-bold text-slate-900">Đăng nhập</h2>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      <h2 className="text-lg font-bold text-slate-900">{t("Đăng nhập")}</h2>
+      {error && <p className="text-sm text-red-600">{t.known(error)}</p>}
       <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-        placeholder="Email" className="w-full rounded-xl border px-3 py-2 text-sm" />
+        placeholder={t("Email")} className="w-full rounded-xl border px-3 py-2 text-sm" />
       <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
-        placeholder="Mật khẩu" className="w-full rounded-xl border px-3 py-2 text-sm" />
+        placeholder={t("Mật khẩu")} className="w-full rounded-xl border px-3 py-2 text-sm" />
       <button disabled={status === 'loading'} className="w-full rounded-xl bg-emerald-600 py-2 text-sm font-semibold text-white">
-        {status === 'loading' ? 'Đang xử lý…' : 'Đăng nhập'}
+        {status === 'loading' ? t("Đang xử lý…") : t("Đăng nhập")}
       </button>
       <div className="flex gap-2">
         <button type="button" onClick={async () => {
-          const t = prompt('Google ID token:'); if (t) { try { await useAuthStore.getState().loginWithGoogle(t); router.replace(callbackUrl); } catch (e) { setError(e instanceof Error ? e.message : 'Lỗi'); } }
+          const token = prompt(t('Mã đăng nhập {0}', 'Google')); if (token) { try { await useAuthStore.getState().loginWithGoogle(token); router.replace(callbackUrl); } catch { setError("Lỗi"); } }
         }} className="flex-1 rounded-xl border py-2 text-xs font-semibold">Google</button>
         <button type="button" onClick={async () => {
-          const t = prompt('Apple ID token:'); if (t) { try { await useAuthStore.getState().loginWithApple(t); router.replace(callbackUrl); } catch (e) { setError(e instanceof Error ? e.message : 'Lỗi'); } }
+          const token = prompt(t('Mã đăng nhập {0}', 'Apple')); if (token) { try { await useAuthStore.getState().loginWithApple(token); router.replace(callbackUrl); } catch { setError("Lỗi"); } }
         }} className="flex-1 rounded-xl border py-2 text-xs font-semibold">Apple</button>
         <button type="button" onClick={async () => {
-          const t = prompt('Facebook access token:'); if (t) { try { await useAuthStore.getState().loginWithFacebook(t); router.replace(callbackUrl); } catch (e) { setError(e instanceof Error ? e.message : 'Lỗi'); } }
+          const token = prompt(t('Mã đăng nhập {0}', 'Facebook')); if (token) { try { await useAuthStore.getState().loginWithFacebook(token); router.replace(callbackUrl); } catch { setError("Lỗi"); } }
         }} className="flex-1 rounded-xl border py-2 text-xs font-semibold">Facebook</button>
       </div>
       <p className="text-xs text-slate-500 text-center">
-        Chưa có tài khoản? <a href="/register" className="text-emerald-600 underline">Đăng ký</a>
+        {t("Chưa có tài khoản?")} <a href="/register" className="text-emerald-600 underline">{t("Đăng ký")}</a>
       </p>
     </form>
   );
 }
 
 export default function LoginPage() {
+  const t = useVisitorTranslation();
   return (
-    <Suspense fallback={<p className="text-sm text-slate-500">Đang tải…</p>}>
+    <Suspense fallback={<p className="text-sm text-slate-500">{t("Đang tải…")}</p>}>
       <LoginForm />
     </Suspense>
   );

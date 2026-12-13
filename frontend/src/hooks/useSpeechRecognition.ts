@@ -16,7 +16,7 @@ export function useSpeechRecognition(langCode: string) {
     if (!SR) { setSupported(false); return; }
     setSupported(true);
     const rec = new SR();
-    rec.lang = langCode === 'vi' ? 'vi-VN' : langCode === 'zh-CN' ? 'zh-CN' : `${langCode}-${langCode.toUpperCase()}`;
+    rec.lang = langCode;
     rec.interimResults = true;
     rec.continuous = false;
     rec.onresult = (event: any) => {

@@ -1,11 +1,13 @@
 'use client';
 
+import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Mic, Sparkles } from 'lucide-react';
 import { useAssistantStore } from '@/stores/assistantStore';
 
 export default function FloatingMic() {
+  const t = useVisitorTranslation();
   const pathname = usePathname();
   const { isSpeaking } = useAssistantStore();
 
@@ -17,7 +19,7 @@ export default function FloatingMic() {
       <Link
         href="/assistant"
         className="relative group flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-500 text-white shadow-xl shadow-teal-500/30 hover:shadow-teal-500/50 hover:scale-105 active:scale-95 transition-all"
-        title="Trợ lý Voice AI"
+        title={t("Trợ lý Voice AI")}
       >
         <span className="absolute -top-1 -right-1 flex h-4 w-4">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>

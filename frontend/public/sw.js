@@ -1,4 +1,4 @@
-const CACHE_NAME = 'auto-multidub-v1';
+const CACHE_NAME = 'auto-multidub-v2';
 const APP_SHELL = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -8,36 +8,27 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))),
+    caches.keys().then((keys) => Promise.all(keys
+      .filter((key) => /^auto-multidub-v\d+$/.test(key) && key !== CACHE_NAME)
+      .map((key) => caches.delete(key)))),
   );
   self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  // Cache-first for media assets, with basename fallback across offline package caches.
+  // Media IDs are only unique within their route. An image and audio can both have ID 1.
   if (url.pathname.startsWith('/api/v1/media/') || url.pathname.startsWith('/api/v1/app/offline-packages/')) {
     event.respondWith((async () => {
       const cached = await caches.match(event.request);
       if (cached) return cached;
-      const basename = url.pathname.split('/').pop();
-      if (basename) {
-        const keys = await caches.keys();
-        for (const k of keys) {
-          const cache = await caches.open(k);
-          const reqs = await cache.keys();
-          const match = reqs.find((r) => r.url.endsWith('/' + basename) || r.url.endsWith(basename));
-          if (match) {
-            const r = await cache.match(match);
-            if (r) return r;
-          }
-        }
-      }
       try {
         const res = await fetch(event.request);
-        const clone = res.clone();
-        const cache = await caches.open(CACHE_NAME);
-        cache.put(event.request, clone).catch(() => undefined);
+        if (res.status === 200 && !event.request.headers.has('range')) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => undefined);
+        }
         return res;
       } catch {
         return new Response('', { status: 503 });

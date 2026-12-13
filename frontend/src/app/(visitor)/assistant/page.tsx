@@ -1,7 +1,10 @@
 'use client';
 
+import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
+import { visitorTranslator, type VisitorMessage } from '@/i18n/visitor';
 import { useState, useRef, useEffect } from 'react';
 import { useAssistantStore } from '@/stores/assistantStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { useLanguageStore } from '@/stores/languageStore';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import {
@@ -24,12 +27,20 @@ import {
 } from 'lucide-react';
 
 export default function AssistantPage() {
+  const t = useVisitorTranslation();
   const [activeTab, setActiveTab] = useState<'CHAT' | 'TRANSLATE'>('CHAT');
   const [inputText, setInputText] = useState('');
-  const [translateSource, setTranslateSource] = useState('vi');
-  const [translateTarget, setTranslateTarget] = useState('en');
-  const [sourceText, setSourceText] = useState('');
-  const [translatedResult, setTranslatedResult] = useState('');
+  const { currentLang, languages: allLanguages } = useLanguageStore();
+  const [translateSource, setTranslateSource] = useState(currentLang);
+  const [translateTarget, setTranslateTarget] = useState(currentLang === 'vi' ? 'en' : 'vi');
+  const [sample, setSample] = useState<VisitorMessage | null>(null);
+  const source = visitorTranslator(translateSource);
+  const sourceText = sample ? source(sample) : '';
+  const translatedResult = sample ? visitorTranslator(translateTarget)(sample) : '';
+  useEffect(() => {
+    setTranslateSource(currentLang);
+    setTranslateTarget(currentLang === 'vi' ? 'en' : 'vi');
+  }, [currentLang]);
   const [sttError, setSttError] = useState('');
 
   const {
@@ -43,10 +54,8 @@ export default function AssistantPage() {
     clearConversation,
   } = useAssistantStore();
 
-  const { getActiveLanguages } = useLanguageStore();
-  const languages = getActiveLanguages();
-  const { currentLang } = useLanguageStore();
-  const speech = useSpeechRecognition(currentLang);
+  const languages = allLanguages.filter((item) => item.isActive);
+  const speech = useSpeechRecognition(languages.find((item) => item.code === currentLang)?.localeTts ?? currentLang);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -74,24 +83,11 @@ export default function AssistantPage() {
     if (speech.transcript) setInputText(speech.transcript);
   }, [speech.transcript]);
 
-  const handleSimulateTranslate = (text: string) => {
-    setSourceText(text);
-    if (text.includes('xin chào') || text.includes('hello')) {
-      setTranslatedResult('Hello! Welcome to District 4, Ho Chi Minh City.');
-    } else if (text.includes('bao nhiêu tiền') || text.includes('how much')) {
-      setTranslatedResult('How much does this dish cost?');
-    } else if (text.includes('đường nào') || text.includes('way')) {
-      setTranslatedResult('Which way to Nha Rong Port?');
-    } else {
-      setTranslatedResult(`[Dịch sang ${translateTarget}]: ${text}`);
-    }
-  };
-
   const topicPrompts = [
-    { title: 'Lịch sử Bến Nhà Rồng', prompt: 'Kể cho tôi nghe về lịch sử Bến Nhà Rồng và Bác Hồ ra đi tìm đường cứu nước' },
-    { title: 'Ẩm thực Chợ Xóm Chiếu', prompt: 'Chợ Xóm Chiếu có những quán ốc và món ăn vặt nào ngon nổi tiếng?' },
-    { title: 'Tuyến xe buýt Quận 4', prompt: 'Những tuyến xe buýt nào kết nối qua các di tích tại Quận 4?' },
-    { title: 'Điểm tham quan gần đây', prompt: 'Quanh vị trí của tôi có điểm tham quan nào trong bán kính 500m?' },
+    { title: t("Lịch sử Bến Nhà Rồng"), prompt: t("Kể cho tôi nghe về lịch sử Bến Nhà Rồng và Bác Hồ ra đi tìm đường cứu nước") },
+    { title: t("Ẩm thực Chợ Xóm Chiếu"), prompt: t("Chợ Xóm Chiếu có những quán ốc và món ăn vặt nào ngon nổi tiếng?") },
+    { title: t("Tuyến xe buýt Quận 4"), prompt: t("Những tuyến xe buýt nào kết nối qua các di tích tại Quận 4?") },
+    { title: t("Điểm tham quan gần đây"), prompt: t("Quanh vị trí của tôi có điểm tham quan nào trong bán kính 500m?") },
   ];
 
   return (
@@ -109,7 +105,7 @@ export default function AssistantPage() {
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Hỏi đáp Voice AI</span>
+              <span>{t("Hỏi đáp Voice AI")}</span>
             </button>
 
             <button
@@ -121,7 +117,7 @@ export default function AssistantPage() {
               }`}
             >
               <Languages className="w-3.5 h-3.5" />
-              <span>Dịch đàm thoại 2 chiều</span>
+              <span>{t("Dịch đàm thoại 2 chiều")}</span>
             </button>
           </div>
 
@@ -129,10 +125,10 @@ export default function AssistantPage() {
             <button
               onClick={clearConversation}
               className="p-2 text-slate-400 hover:text-rose-400 rounded-xl transition-colors flex items-center gap-1.5 text-xs font-medium"
-              title="Xóa cuộc trò chuyện"
+              title={t("Xóa cuộc trò chuyện")}
             >
               <Trash2 className="w-4 h-4" />
-              <span className="hidden sm:inline">Làm mới hội thoại</span>
+              <span className="hidden sm:inline">{t("Làm mới hội thoại")}</span>
             </button>
           )}
         </header>
@@ -149,22 +145,22 @@ export default function AssistantPage() {
                     <Bot className="w-6 h-6 text-white" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-sm text-white">Hướng dẫn viên AI Quận 4</h3>
+                    <h3 className="font-bold text-sm text-white">{t("Hướng dẫn viên AI Quận 4")}</h3>
                     <p className="text-[11px] text-emerald-400 flex items-center gap-1">
                       <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                      Trợ lý giọng nói trực tuyến
+                      {t("Trợ lý giọng nói trực tuyến")}
                     </p>
                   </div>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Được huấn luyện sâu với dữ liệu lịch sử, văn hóa, ẩm thực và lộ trình xe buýt 3 phường Khánh Hội, Vĩnh Hội, Xóm Chiếu.
+                  {t("Được huấn luyện sâu với dữ liệu lịch sử, văn hóa, ẩm thực và lộ trình xe buýt 3 phường Khánh Hội, Vĩnh Hội, Xóm Chiếu.")}
                 </p>
               </div>
 
               {/* Suggested Topics Card */}
               <div className="bg-slate-800/80 rounded-3xl p-5 border border-slate-700 space-y-3">
                 <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-                  Chủ đề thường hỏi:
+                  {t("Chủ đề thường hỏi:")}
                 </span>
                 <div className="space-y-2">
                   {topicPrompts.map((topic, idx) => (
@@ -205,11 +201,11 @@ export default function AssistantPage() {
                             : 'bg-emerald-600 text-white rounded-tr-sm'
                         }`}
                       >
-                        <p>{msg.content}</p>
+                        <p>{isAi ? t.known(msg.content) : msg.content}</p>
                         {isAi && (
                           <div className="flex items-center gap-2 mt-2 pt-2 border-t border-slate-700/50 text-[10px] text-emerald-400">
                             <Volume2 className="w-3.5 h-3.5 animate-pulse" />
-                            <span>Đã phát âm thanh giọng nói</span>
+                            <span>{t("Đã phát âm thanh giọng nói")}</span>
                           </div>
                         )}
                       </div>
@@ -228,7 +224,7 @@ export default function AssistantPage() {
                     <div className="w-9 h-9 rounded-2xl bg-slate-800 flex items-center justify-center animate-pulse">
                       <Sparkles className="w-4 h-4 text-emerald-400" />
                     </div>
-                    <span className="animate-pulse">Trợ lý AI đang suy nghĩ & sinh âm thanh thuyết minh...</span>
+                    <span className="animate-pulse">{t("Trợ lý AI đang suy nghĩ & sinh âm thanh thuyết minh...")}</span>
                   </div>
                 )}
                 <div ref={messagesEndRef} />
@@ -249,7 +245,7 @@ export default function AssistantPage() {
                     </>
                   ) : (
                     <span className="text-[11px] text-slate-500 font-medium">
-                      Nhấn giữ hoặc chạm Micro để nói chuyện trực tiếp với AI
+                      {t("Nhấn giữ hoặc chạm Micro để nói chuyện trực tiếp với AI")}
                     </span>
                   )}
                 </div>
@@ -278,7 +274,7 @@ export default function AssistantPage() {
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleSendText()}
-                    placeholder="Hoặc nhập câu hỏi văn bản tại đây..."
+                    placeholder={t("Hoặc nhập câu hỏi văn bản tại đây...")}
                     className="flex-1 px-4 py-3 bg-slate-900 border border-slate-700 rounded-2xl text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors"
                   />
                   <button
@@ -289,8 +285,9 @@ export default function AssistantPage() {
                   </button>
                 </div>
                 <label className="text-[10px] text-slate-400 flex items-center gap-2">
-                  <span>Tải audio để chuyển văn bản (STT):</span>
-                  <input type="file" accept="audio/*" className="text-[10px]"
+                  <span>{t("Tải audio để chuyển văn bản (STT):")}</span>
+                  <span className="cursor-pointer rounded bg-slate-700 px-2 py-1 text-white">{t("Chọn tệp âm thanh")}</span>
+                  <input type="file" accept="audio/*" className="sr-only"
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
@@ -299,12 +296,12 @@ export default function AssistantPage() {
                         const { transcribeAudio } = await import('@/services/assistant');
                         const text = await transcribeAudio(file, currentLang);
                         if (text) sendMessage(text);
-                      } catch (err) {
-                        setSttError(err instanceof Error ? err.message : 'STT thất bại');
+                      } catch {
+                        setSttError("STT thất bại");
                       }
                     }} />
                 </label>
-                {sttError && <p role="alert" className="text-[10px] text-red-400">{sttError}</p>}
+                {sttError && <p role="alert" className="text-[10px] text-red-400">{t.known(sttError)}</p>}
               </div>
             </div>
           </div>
@@ -317,7 +314,7 @@ export default function AssistantPage() {
             <div className="bg-slate-800/80 rounded-3xl p-5 border border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex-1 w-full sm:w-auto">
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">
-                  Ngôn ngữ Du khách (Nói vào):
+                  {t("Ngôn ngữ Du khách (Nói vào):")}
                 </label>
                 <select
                   value={translateSource}
@@ -326,7 +323,7 @@ export default function AssistantPage() {
                 >
                   {languages.map((l) => (
                     <option key={l.code} value={l.code}>
-                      {l.nativeName} ({l.name})
+                      {l.nativeName}
                     </option>
                   ))}
                 </select>
@@ -339,14 +336,14 @@ export default function AssistantPage() {
                   setTranslateTarget(temp);
                 }}
                 className="w-10 h-10 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white flex items-center justify-center transition-colors shrink-0"
-                title="Đổi chiều ngôn ngữ"
+                title={t("Đổi chiều ngôn ngữ")}
               >
                 <ArrowRightLeft className="w-4 h-4" />
               </button>
 
               <div className="flex-1 w-full sm:w-auto">
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">
-                  Ngôn ngữ Bản địa (Dịch ra & phát loa):
+                  {t("Ngôn ngữ Bản địa (Dịch ra & phát loa):")}
                 </label>
                 <select
                   value={translateTarget}
@@ -355,7 +352,7 @@ export default function AssistantPage() {
                 >
                   {languages.map((l) => (
                     <option key={l.code} value={l.code}>
-                      {l.nativeName} ({l.name})
+                      {l.nativeName}
                     </option>
                   ))}
                 </select>
@@ -369,22 +366,22 @@ export default function AssistantPage() {
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
-                      Du khách phát biểu:
+                      {t("Du khách phát biểu:")}
                     </span>
                     <span className="text-xs text-slate-400">{translateSource.toUpperCase()}</span>
                   </div>
                   <p className="text-sm text-slate-200 min-h-[60px] italic">
-                    {sourceText ? `"${sourceText}"` : 'Nhấn Micro bên dưới hoặc chọn câu thoại mẫu để dịch...'}
+                    {sourceText ? `"${sourceText}"` : t("Nhấn Micro bên dưới hoặc chọn câu thoại mẫu để dịch...")}
                   </p>
                 </div>
 
                 <div className="pt-4 border-t border-slate-700/60 flex items-center justify-center">
                   <button
-                    onClick={() => handleSimulateTranslate('Xin chào, đĩa cơm tấm này bao nhiêu tiền?')}
+                    onClick={() => setSample('Xin chào, đĩa cơm tấm này bao nhiêu tiền?')}
                     className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/30 active:scale-95 transition-all"
                   >
                     <Mic className="w-4 h-4" />
-                    <span>Nói câu tiếng Việt</span>
+                    <span>{t("Thử câu mẫu")}</span>
                   </button>
                 </div>
               </div>
@@ -394,12 +391,12 @@ export default function AssistantPage() {
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <span className="text-xs font-bold text-cyan-400 uppercase tracking-wider">
-                      Kết quả dịch & Phát loa:
+                      {t("Kết quả dịch & Phát loa:")}
                     </span>
                     <span className="text-xs text-slate-400">{translateTarget.toUpperCase()}</span>
                   </div>
                   <p className="text-base text-white font-medium min-h-[60px]">
-                    {translatedResult || 'Bản dịch giọng nói sẽ hiển thị tại đây và tự động phát âm thanh...'}
+                    {translatedResult || t("Bản dịch sẽ hiển thị tại đây để bạn nghe lại.")}
                   </p>
                 </div>
 
@@ -408,6 +405,7 @@ export default function AssistantPage() {
                     onClick={() => {
                       if (!translatedResult || typeof speechSynthesis === 'undefined') return;
                       const utterance = new SpeechSynthesisUtterance(translatedResult);
+                      utterance.rate = useSettingsStore.getState().ttsSpeed;
                       utterance.lang = translateTarget;
                       speechSynthesis.speak(utterance);
                     }}
@@ -415,11 +413,11 @@ export default function AssistantPage() {
                     className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white text-xs font-semibold transition-colors"
                   >
                     <Volume2 className="w-4 h-4 text-emerald-400" />
-                    <span>Phát lại âm thanh</span>
+                    <span>{t("Phát lại âm thanh")}</span>
                   </button>
 
                   <span className="text-[10px] text-slate-400">
-                    Auto-TTS Enabled
+                    {t("Đọc văn bản")}
                   </span>
                 </div>
               </div>
@@ -428,23 +426,23 @@ export default function AssistantPage() {
             {/* Quick Travel Phrases Cards */}
             <div className="bg-slate-800/40 rounded-3xl p-6 border border-slate-800 space-y-3">
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-                Mẫu hội thoại thường dùng khi đi du lịch:
+                {t("Mẫu hội thoại thường dùng khi đi du lịch:")}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                {[
+                {([
                   'Xin chào, món này bao nhiêu tiền một phần?',
                   'Làm ơn cho tôi hỏi đường đi Bến Nhà Rồng?',
                   'Xe buýt mấy giờ có chuyến kế tiếp?',
                   'Chùa Vĩnh Hội mở cửa đến mấy giờ?',
                   'Cho tôi xin hóa đơn thanh toán.',
                   'Quanh đây có nhà vệ sinh công cộng không?',
-                ].map((phrase, idx) => (
+                ] as const).map((phrase, idx) => (
                   <button
                     key={idx}
-                    onClick={() => handleSimulateTranslate(phrase)}
+                    onClick={() => setSample(phrase)}
                     className="text-left text-xs bg-slate-800 hover:bg-slate-700/80 text-slate-300 hover:text-white p-3 rounded-2xl border border-slate-700 transition-colors"
                   >
-                    💬 {phrase}
+                    💬 {source(phrase)}
                   </button>
                 ))}
               </div>

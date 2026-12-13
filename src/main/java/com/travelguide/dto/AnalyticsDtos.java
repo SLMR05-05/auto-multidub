@@ -38,6 +38,14 @@ public class AnalyticsDtos {
     ) {
     }
 
+    public interface ListenSpot {
+        Long getPoiId();
+        String getPoiName();
+        double getLatitude();
+        double getLongitude();
+        long getListens();
+    }
+
     public record HeatmapCell(
             double latitude,
             double longitude,

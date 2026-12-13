@@ -1,5 +1,6 @@
 'use client';
 
+import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
 import { useEffect, useRef, useState } from 'react';
 import { QrCode } from 'lucide-react';
 
@@ -8,6 +9,7 @@ interface Props {
 }
 
 export default function VisitorQrScanner({ onDetected }: Props) {
+  const t = useVisitorTranslation();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [supported, setSupported] = useState<boolean | null>(null);
   const [error, setError] = useState('');
@@ -51,8 +53,8 @@ export default function VisitorQrScanner({ onDetected }: Props) {
           raf = requestAnimationFrame(loop);
         };
         raf = requestAnimationFrame(loop);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Không mở được camera.');
+      } catch {
+        setError("Không mở được camera.");
         setScanning(false);
       }
     }
@@ -70,7 +72,7 @@ export default function VisitorQrScanner({ onDetected }: Props) {
     return (
       <div className="rounded-2xl bg-slate-800 p-4 text-sm text-slate-300">
         <QrCode className="inline w-4 h-4 mr-1" />
-        Trình duyệt không hỗ trợ quét QR tự động. Vui lòng nhập mã thủ công bên dưới.
+        {t("Trình duyệt không hỗ trợ quét QR tự động. Vui lòng nhập mã thủ công bên dưới.")}
       </div>
     );
   }
@@ -85,8 +87,8 @@ export default function VisitorQrScanner({ onDetected }: Props) {
           </div>
         )}
       </div>
-      {error && <p className="text-sm text-red-300">{error}</p>}
-      {!scanning && !error && <p className="text-sm text-slate-300">Đang mở camera…</p>}
+      {error && <p className="text-sm text-red-300">{t.known(error)}</p>}
+      {!scanning && !error && <p className="text-sm text-slate-300">{t("Đang mở camera…")}</p>}
     </div>
   );
 }

@@ -46,5 +46,7 @@ test('heatmap filters by hour and weekday without errors', async ({ page }) => {
   await expect(selects.nth(1)).toHaveValue('10');
   await expect(selects.nth(3)).toHaveValue('1');
   await expect(page.getByRole('alert').filter({ hasText: 'Không tải được bản đồ nhiệt' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Điểm nghe nhiều nhất' })).toBeVisible();
+  await page.getByRole('button', { name: 'Thiết bị GPS' }).click();
   await expect(page.getByText('Chưa có dữ liệu đạt ngưỡng trong khoảng này.')).toBeVisible();
 });

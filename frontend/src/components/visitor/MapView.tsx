@@ -1,5 +1,6 @@
 'use client';
 
+import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { Poi } from '@/types';
@@ -12,12 +13,15 @@ const VisitorLeafletMap = dynamic<VisitorLeafletMapProps>(
   () => import('./VisitorLeafletMap'),
   {
     ssr: false,
-    loading: () => (
-      <div className="w-full h-[calc(100vh-4rem)] md:h-full bg-slate-900 flex flex-col items-center justify-center text-white space-y-3">
-        <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-xs text-slate-400">Đang khởi tạo bản đồ số Quận 4…</p>
-      </div>
-    ),
+    loading: function LoadingMap() {
+      const t = useVisitorTranslation();
+      return (
+        <div className="w-full h-[calc(100vh-4rem)] md:h-full bg-slate-900 flex flex-col items-center justify-center text-white space-y-3">
+          <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+          <p className="text-xs text-slate-400">{t("Đang khởi tạo bản đồ số Quận 4…")}</p>
+        </div>
+      );
+    },
   }
 );
 
@@ -29,6 +33,7 @@ interface MapViewProps {
 }
 
 export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: MapViewProps) {
+  const t = useVisitorTranslation();
   const { playPoi, autoPlayEnabled, isPlaying, isCooldown } = usePlayerStore();
 
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number; accuracy?: number } | null>(null);
@@ -94,12 +99,12 @@ export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: M
         }
       }
       setAudioUnlocked(true);
-      setToastMessage('Đã mở khóa tự động phát âm thanh khi đến gần di tích!');
+      setToastMessage(t("Đã mở khóa tự động phát âm thanh khi đến gần di tích!"));
       setTimeout(() => setToastMessage(null), 3000);
     } catch {
       setAudioUnlocked(true);
     }
-  }, []);
+  }, [t]);
 
   // Handle Geofence Events
   const handleGeofenceEvents = useCallback(
@@ -137,13 +142,13 @@ export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: M
       // Trigger automatic audio narration
       try {
         playPoi(targetPoi, false, 'GPS');
-        setToastMessage(`Đã vào vùng: ${targetPoi.name}. Đang tự động thuyết minh…`);
+        setToastMessage(t("Đã vào vùng: {0}. Đang tự động thuyết minh…", targetPoi.name));
         setTimeout(() => setToastMessage(null), 4000);
       } catch (err) {
         console.warn('[Geofence] Failed to auto-play audio:', err);
       }
     },
-    [isCooldown, playPoi]
+    [isCooldown, playPoi, t]
   );
 
   // Subscribe Geofence Engine

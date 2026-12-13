@@ -11,7 +11,7 @@ interface LanguageState {
 }
 
 export const useLanguageStore = create<LanguageState>((set, get) => ({
-  currentLang: (typeof window !== 'undefined' && localStorage.getItem('seminar.visitor.lang')) || 'vi',
+  currentLang: 'vi',
   languages: [],
   loadLanguages: async () => {
     try {
@@ -20,7 +20,7 @@ export const useLanguageStore = create<LanguageState>((set, get) => ({
       const current = get().currentLang;
       if (!languages.some((l) => l.code === current && l.isActive)) {
         const fallback = languages.find((l) => l.code === 'en' && l.isActive) ?? languages.find((l) => l.isActive);
-        if (fallback) set({ currentLang: fallback.code });
+        if (fallback) get().setLanguage(fallback.code);
       }
     } catch {
       // Keep the UI usable even if the language endpoint is unavailable.
@@ -41,5 +41,8 @@ export const useLanguageStore = create<LanguageState>((set, get) => ({
 }));
 
 if (typeof window !== 'undefined') {
+  // Keep the initial server and browser snapshots identical for hydration.
+  const saved = localStorage.getItem('seminar.visitor.lang');
+  if (saved) useLanguageStore.setState({ currentLang: saved });
   void useLanguageStore.getState().loadLanguages();
 }

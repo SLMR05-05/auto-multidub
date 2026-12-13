@@ -1,5 +1,6 @@
 'use client';
 
+import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Poi } from '@/types';
 import {
@@ -67,6 +68,7 @@ export default function VisitorLeafletMap({
   audioUnlocked,
   onUnlockAudio,
 }: VisitorLeafletMapProps) {
+  const t = useVisitorTranslation();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
@@ -107,7 +109,7 @@ export default function VisitorLeafletMap({
       });
 
       // Add zoom control top-right
-      L.control.zoom({ position: 'topright' }).addTo(map);
+      L.control.zoom({ position: 'topright', zoomInTitle: t('Phóng to'), zoomOutTitle: t('Thu nhỏ') }).addTo(map);
 
       // Add Tile Layer
       const cfg = TILE_SERVERS[activeLayer];
@@ -374,7 +376,7 @@ export default function VisitorLeafletMap({
           {gpsStatus === 'ACTIVE' && (
             <>
               <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></div>
-              <span className="font-medium text-emerald-400">GPS Sẵn sàng</span>
+              <span className="font-medium text-emerald-400">{t("GPS Sẵn sàng")}</span>
               {gpsAccuracy && (
                 <span className="text-[10px] text-slate-300">
                   (±{Math.round(gpsAccuracy)}m)
@@ -385,14 +387,14 @@ export default function VisitorLeafletMap({
           {gpsStatus === 'INITIALIZING' && (
             <>
               <div className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></div>
-              <span className="font-medium text-amber-300">Đang dò GPS…</span>
+              <span className="font-medium text-amber-300">{t("Đang dò GPS…")}</span>
             </>
           )}
           {(gpsStatus === 'DENIED' || gpsStatus === 'UNAVAILABLE' || gpsStatus === 'TIMEOUT') && (
             <>
               <AlertCircle className="w-3.5 h-3.5 text-rose-400" />
               <span className="font-medium text-rose-300">
-                {gpsStatus === 'DENIED' ? 'Chưa cấp quyền GPS' : 'GPS không khả dụng'}
+                {gpsStatus === 'DENIED' ? t("Chưa cấp quyền GPS") : t("GPS không khả dụng")}
               </span>
             </>
           )}
@@ -403,10 +405,10 @@ export default function VisitorLeafletMap({
           <button
             onClick={onUnlockAudio}
             className="pointer-events-auto bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 shadow-lg active:scale-95 transition-all"
-            title="Nhấn để cho phép tự động phát âm thanh ngoài thực địa"
+            title={t("Nhấn để cho phép tự động phát âm thanh ngoài thực địa")}
           >
             <Volume2 className="w-4 h-4 animate-bounce" />
-            <span>Bật tự động phát âm thanh</span>
+            <span>{t("Bật tự động phát âm thanh")}</span>
           </button>
         )}
       </div>
@@ -416,7 +418,7 @@ export default function VisitorLeafletMap({
         <button
           onClick={handleRecenter}
           className="w-10 h-10 rounded-xl bg-white text-slate-800 shadow-md border border-slate-200 flex items-center justify-center hover:bg-slate-50 active:scale-95 transition-all"
-          title="Về vị trí của tôi"
+          title={t("Về vị trí của tôi")}
         >
           <Navigation className="w-5 h-5 text-emerald-600 fill-emerald-100" />
         </button>
@@ -425,7 +427,7 @@ export default function VisitorLeafletMap({
           <button
             onClick={() => setShowLayerMenu(!showLayerMenu)}
             className="w-10 h-10 rounded-xl bg-white text-slate-800 shadow-md border border-slate-200 flex items-center justify-center hover:bg-slate-50 active:scale-95 transition-all"
-            title="Đổi lớp bản đồ"
+            title={t("Đổi lớp bản đồ")}
           >
             <Layers className="w-5 h-5 text-slate-700" />
           </button>
@@ -443,7 +445,7 @@ export default function VisitorLeafletMap({
                     : 'hover:bg-slate-800 text-slate-300'
                 }`}
               >
-                Đường phố (OSM)
+                {t("Đường phố (OSM)")}
               </button>
               <button
                 onClick={() => {
@@ -456,7 +458,7 @@ export default function VisitorLeafletMap({
                     : 'hover:bg-slate-800 text-slate-300'
                 }`}
               >
-                Bản đồ tối (Dark)
+                {t("Bản đồ tối (Dark)")}
               </button>
               <button
                 onClick={() => {
@@ -469,7 +471,7 @@ export default function VisitorLeafletMap({
                     : 'hover:bg-slate-800 text-slate-300'
                 }`}
               >
-                Vệ tinh (ArcGIS)
+                {t("Vệ tinh (ArcGIS)")}
               </button>
             </div>
           )}
@@ -495,17 +497,17 @@ export default function VisitorLeafletMap({
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 mb-1">
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
-                  {selectedPoi.ward?.name || 'Quận 4'}
+                  {selectedPoi.ward?.name || t("Quận 4")}
                 </span>
                 <span className="text-xs text-slate-500">
-                  Bán kính: {selectedPoi.radiusMeters || 50}m
+                  {t("Bán kính:")} {selectedPoi.radiusMeters || 50}m
                 </span>
               </div>
               <h3 className="font-bold text-sm text-slate-900 line-clamp-1 leading-snug">
                 {selectedPoi.name}
               </h3>
               <p className="text-xs text-slate-600 line-clamp-2 mt-1">
-                {selectedPoi.translations?.[0]?.description || 'Chưa có bài giới thiệu.'}
+                {selectedPoi.translations?.[0]?.description || t("Chưa có bài giới thiệu.")}
               </p>
             </div>
           </div>
@@ -516,7 +518,7 @@ export default function VisitorLeafletMap({
               className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-600 text-white font-semibold text-xs shadow hover:bg-emerald-700 active:scale-98 transition-all"
             >
               <Volume2 className="w-4 h-4" />
-              Nghe thuyết minh ngay
+              {t("Nghe thuyết minh ngay")}
             </button>
 
             <Link
@@ -524,7 +526,7 @@ export default function VisitorLeafletMap({
               className="flex items-center justify-center gap-1 py-2.5 px-3 rounded-xl bg-slate-100 text-slate-800 font-semibold text-xs hover:bg-slate-200 transition-colors"
             >
               <Info className="w-4 h-4" />
-              Chi tiết
+              {t("Chi tiết")}
             </Link>
           </div>
         </div>

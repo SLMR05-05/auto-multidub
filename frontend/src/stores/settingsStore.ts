@@ -23,7 +23,7 @@ interface SettingsState {
 export const useSettingsStore = create<SettingsState>()(
   persist(
     (set) => ({
-      ttsSpeed: 1.0,
+      ttsSpeed: 1.5,
       gpsMode: 'BALANCED',
       radiusMultiplier: 1.0,
       autoPlay: true,

@@ -153,6 +153,30 @@ public class AnalyticsService {
     }
 
     @Transactional(readOnly = true)
+    public List<ListenSpot> listenHeatmap(LocalDate from, LocalDate to, Integer hourFrom,
+                                          Integer hourTo, Integer dayOfWeek, Long tourId) {
+        Range range = range(from, to);
+        validateHours(hourFrom, hourTo, dayOfWeek);
+        // SQL DAYOFWEEK starts on Sunday, the CMS starts on Monday.
+        Integer weekday = dayOfWeek == null ? null : dayOfWeek % 7 + 1;
+        return playbackLogs.countListensByPoi(range.fromTime().minusHours(7),
+                range.to().plusDays(1).atStartOfDay().minusHours(7), hourFrom, hourTo, weekday, tourId);
+    }
+
+    private void validateHours(Integer hourFrom, Integer hourTo, Integer dayOfWeek) {
+        if (hourFrom != null && (hourFrom < 0 || hourFrom > 23)
+                || hourTo != null && (hourTo < 0 || hourTo > 23)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "hour must be between 0 and 23");
+        }
+        if (hourFrom != null && hourTo != null && hourFrom > hourTo) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "hourFrom must not exceed hourTo");
+        }
+        if (dayOfWeek != null && (dayOfWeek < 1 || dayOfWeek > 7)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "dayOfWeek must be between 1 (Mon) and 7 (Sun)");
+        }
+    }
+
+    @Transactional(readOnly = true)
     public HeatmapResponse heatmap(LocalDate from, LocalDate to, Double cellSize, Integer minDevices) {
         return heatmap(from, to, cellSize, minDevices, null, null, null, null);
     }
@@ -166,16 +190,7 @@ public class AnalyticsService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "cellSize must be between 0.0001 and 0.1 degrees");
         }
-        if (hourFrom != null && (hourFrom < 0 || hourFrom > 23)
-                || hourTo != null && (hourTo < 0 || hourTo > 23)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "hour must be between 0 and 23");
-        }
-        if (hourFrom != null && hourTo != null && hourFrom > hourTo) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "hourFrom must not exceed hourTo");
-        }
-        if (dayOfWeek != null && (dayOfWeek < 1 || dayOfWeek > 7)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "dayOfWeek must be between 1 (Mon) and 7 (Sun)");
-        }
+        validateHours(hourFrom, hourTo, dayOfWeek);
         // Never allow a caller to lower the privacy floor below five devices.
         int minimum = minDevices == null ? 5 : Math.max(minDevices, 5);
 

@@ -20,8 +20,10 @@ export default function VisitorLayout({
       <DevicePresenceTracker />
       <TrackingSessionTracker />
       <VisitorHeader />
-      <main className="flex-1"><VisitorCatalogProvider>{children}</VisitorCatalogProvider></main>
-      <MiniPlayer />
+      <VisitorCatalogProvider>
+        <main className="flex-1">{children}</main>
+        <MiniPlayer />
+      </VisitorCatalogProvider>
       <FloatingMic />
       {/* Mobile-only Bottom Navigation Bar */}
       <div className="md:hidden">

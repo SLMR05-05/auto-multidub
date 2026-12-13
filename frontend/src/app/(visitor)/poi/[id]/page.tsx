@@ -1,5 +1,7 @@
 'use client';
 
+import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -8,6 +10,7 @@ import type { VisitorCatalog } from '@/services/visitorCatalog';
 import type { Poi } from '@/types';
 import GoogleDirectionsModal from '@/components/visitor/GoogleDirectionsModal';
 import { usePlayerStore } from '@/stores/playerStore';
+import VisitorLanguageSelect from '@/components/visitor/VisitorLanguageSelect';
 import { useLanguageStore } from '@/stores/languageStore';
 import { useAssistantStore } from '@/stores/assistantStore';
 import { useFavoriteStore } from '@/stores/favoriteStore';
@@ -33,6 +36,7 @@ import {
 } from 'lucide-react';
 
 export default function PoiDetailPage() {
+  const t = useVisitorTranslation();
   const { id } = useParams<{ id: string }>();
   return (
     <VisitorCatalogContent>
@@ -40,25 +44,30 @@ export default function PoiDetailPage() {
         const poi = pois.find((item) => String(item.id) === id);
         return poi
           ? <PoiDetailContent key={poi.id} poi={poi} pois={pois} tours={tours} />
-          : <p role="alert" className="p-6">Không tìm thấy điểm thuyết minh.</p>;
+          : <p role="alert" className="p-6">{t("Không tìm thấy điểm thuyết minh.")}</p>;
       }}
     </VisitorCatalogContent>
   );
 }
 
 function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: VisitorCatalog['tours'] }) {
+  const t = useVisitorTranslation();
   const router = useRouter();
 
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [customQuestion, setCustomQuestion] = useState('');
   const [isDirectionsOpen, setIsDirectionsOpen] = useState(false);
 
-  const { currentPoi, isPlaying, playPoi, pause, resume, seek, currentTime, duration, playbackRate: playbackSpeed, setPlaybackRate: setPlaybackSpeed } = usePlayerStore();
+  const { currentPoi, isPlaying, progress, audioMode, playPoi, pause, resume, seek, currentTime, duration, setPlaybackRate: setPlaybackSpeed } = usePlayerStore();
+  const playbackSpeed = useSettingsStore(state => state.ttsSpeed);
   const { currentLang } = useLanguageStore();
   const { sendMessage } = useAssistantStore();
   const { isFavorite, toggleFavorite } = useFavoriteStore();
 
   const isCurrentPlaying = currentPoi?.id === poi.id && isPlaying;
+  const isCurrent = currentPoi?.id === poi.id;
+  const percent = isCurrent ? progress : 0;
+  const recorded = isCurrent ? audioMode === 'PRERECORDED' : !!poi.audios?.length;
   const isFav = isFavorite(poi.id);
 
   // Tìm bản dịch theo ngôn ngữ đang chọn hoặc Fallback sang tiếng Việt
@@ -124,9 +133,9 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
       <div className="max-w-7xl mx-auto px-0 md:px-6 lg:px-8">
         {/* Desktop Breadcrumb Navigation (>= md) */}
         <nav className="hidden md:flex items-center gap-2 text-xs text-slate-500 mb-6">
-          <Link href="/" className="hover:text-emerald-600 transition-colors">Bản đồ</Link>
+          <Link href="/" className="hover:text-emerald-600 transition-colors">{t("Bản đồ")}</Link>
           <span>/</span>
-          <Link href="/list" className="hover:text-emerald-600 transition-colors">Điểm thuyết minh</Link>
+          <Link href="/list" className="hover:text-emerald-600 transition-colors">{t("Điểm thuyết minh")}</Link>
           <span>/</span>
           <span className="text-slate-900 font-semibold truncate max-w-sm">{poi.name}</span>
         </nav>
@@ -148,7 +157,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                 {/* Overlaid Title on Mobile */}
                 <div className="md:hidden absolute bottom-3 left-4 right-4">
                   <span className="px-2.5 py-1 rounded-full bg-emerald-500 text-white text-[10px] font-bold uppercase tracking-wider">
-                    {poi.ward?.name || 'Quận 4'}
+                    {poi.ward?.name || t("Quận 4")}
                   </span>
                   <h1 className="text-xl font-bold text-white mt-1 drop-shadow-sm">
                     {translation?.title || poi.name}
@@ -178,15 +187,15 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
             <div className="hidden md:block bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
               <div className="flex items-center gap-2 mb-2 flex-wrap">
                 <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-100">
-                  📍 Phường {poi.ward?.name || 'Quận 4'}
+                  📍 {poi.ward?.name || t("Quận 4")}
                 </span>
                 {poi.busStopName && (
                   <span className="px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-xs font-medium flex items-center gap-1 border border-sky-100">
-                    <Bus className="w-3.5 h-3.5" /> Trạm {poi.busStopName}
+                    <Bus className="w-3.5 h-3.5" /> {poi.busStopName}
                   </span>
                 )}
                 <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">
-                  Bán kính phát: {poi.radiusMeters}m
+                  {t("Bán kính phát:")} {poi.radiusMeters}m
                 </span>
               </div>
 
@@ -195,26 +204,27 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
               </h1>
               {isTranslationFallback && (
                 <span className="mt-2 inline-block rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 border border-amber-200">
-                  Chưa có bản dịch {currentLang.toUpperCase()} — đang hiển thị {translation!.languageCode.toUpperCase()}
+                  {t("Chưa có bản dịch")} {currentLang.toUpperCase()} {t("— đang hiển thị")} {translation!.languageCode.toUpperCase()}
                 </span>
               )}
               <p className="text-xs text-slate-400 mt-1">
-                Tọa độ GPS: {poi.latitude.toFixed(4)}°N, {poi.longitude.toFixed(4)}°E
+                {t("Tọa độ GPS:")} {poi.latitude.toFixed(4)}°N, {poi.longitude.toFixed(4)}°E
               </p>
             </div>
 
             {/* Audio Player Card */}
             <div className="px-4 md:px-0">
               <div className="bg-white rounded-3xl p-5 md:p-6 shadow-xs border border-slate-200/80">
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <span className="text-xs font-bold text-slate-700 uppercase flex items-center gap-2 tracking-wider">
                     <Volume2 className="w-4 h-4 text-emerald-600" />
-                    Trình phát thuyết minh âm thanh
+                    {t("Trình phát thuyết minh âm thanh")}
                   </span>
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full">
-                      {poi.audios?.[0]?.isPrerecorded ? 'Audio thu âm HD' : 'Giọng đọc AI đa ngữ'}
+                      {recorded ? t("Audio thu âm HD") : 'TTS'}
                     </span>
+                    <VisitorLanguageSelect />
                   </div>
                 </div>
 
@@ -222,32 +232,34 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                 <div className="space-y-1.5 mb-4">
                   <div
                     onClick={(e) => {
+                      if (!isCurrent || !recorded || !duration) return;
                       const rect = e.currentTarget.getBoundingClientRect();
                       const pos = (e.clientX - rect.left) / rect.width;
-                      seek(pos * (duration || 60));
+                      seek(pos * duration);
                     }}
-                    className="w-full bg-slate-100 hover:bg-slate-200 h-2.5 rounded-full overflow-hidden cursor-pointer transition-colors"
+                    className={`w-full bg-slate-100 h-2.5 rounded-full overflow-hidden ${recorded && isCurrent ? 'cursor-pointer hover:bg-slate-200' : ''}`}
                   >
                     <div
                       className="bg-emerald-600 h-full rounded-full transition-all duration-150"
                       style={{
-                        width: `${isCurrentPlaying ? (currentTime / (duration || 1)) * 100 : 0}%`,
+                        width: percent + "%",
                       }}
                     ></div>
                   </div>
                   <div className="flex justify-between text-xs text-slate-400 font-medium">
-                    <span>{isCurrentPlaying ? `${Math.floor(currentTime)}s` : '0:00'}</span>
-                    <span>{poi.audios?.[0]?.durationSeconds || 60}s</span>
+                    <span>{recorded ? Math.floor(isCurrent ? currentTime : 0) + 's' : Math.floor(percent) + '%'}</span>
+                    {recorded && <span>{(isCurrent ? duration : poi.audios?.[0]?.durationSeconds) || '—'}s</span>}
                   </div>
                 </div>
 
                 {/* Controls */}
-                <div className="flex items-center justify-between pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                   {/* Speed switch */}
                   <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-                    {[1.0, 1.25, 1.5].map((speed) => (
+                    {[...new Set([1, 1.25, 1.5, playbackSpeed])].sort((a, b) => a - b).map((speed) => (
                       <button
                         key={speed}
+                        aria-pressed={playbackSpeed === speed}
                         onClick={() => setPlaybackSpeed(speed)}
                         className={`px-2 py-0.5 rounded-lg transition-colors ${
                           playbackSpeed === speed
@@ -255,7 +267,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                             : 'text-slate-500 hover:text-slate-900'
                         }`}
                       >
-                        {speed}x
+                        {speed}×
                       </button>
                     ))}
                   </div>
@@ -263,9 +275,10 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                   {/* Playback action buttons */}
                   <div className="flex items-center gap-4 sm:gap-6">
                     <button
+                      disabled={!isCurrent || !recorded}
                       onClick={() => seek(Math.max(0, currentTime - 10))}
-                      className="p-2 text-slate-600 hover:text-slate-900 active:scale-95 transition-transform"
-                      title="Lùi 10 giây"
+                      className="p-2 text-slate-600 hover:text-slate-900 active:scale-95 transition-transform disabled:invisible"
+                      title={t("Lùi 10 giây")}
                     >
                       <RotateCcw className="w-5 h-5" />
                     </button>
@@ -290,9 +303,10 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                     </button>
 
                     <button
+                      disabled={!isCurrent || !recorded}
                       onClick={() => seek(Math.min(duration, currentTime + 10))}
-                      className="p-2 text-slate-600 hover:text-slate-900 active:scale-95 transition-transform"
-                      title="Tới 10 giây"
+                      className="p-2 text-slate-600 hover:text-slate-900 active:scale-95 transition-transform disabled:invisible"
+                      title={t("Tới 10 giây")}
                     >
                       <RotateCw className="w-5 h-5" />
                     </button>
@@ -309,16 +323,16 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
               <div className="bg-white rounded-3xl p-6 md:p-8 shadow-xs border border-slate-200/80 space-y-4">
                 <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                   <Compass className="w-5 h-5 text-emerald-600" />
-                  Nội dung thuyết minh & Lịch sử
+                  {t("Nội dung thuyết minh & Lịch sử")}
                 </h2>
 
                 <div className="prose prose-slate max-w-none text-slate-600 text-sm md:text-base leading-relaxed space-y-4">
-                  <p>{translation?.description}</p>
+                  <p lang={translation?.languageCode}>{translation?.description}</p>
 
                   {translation?.narrationScript && (
                     <div className="p-4 bg-emerald-50/70 rounded-2xl border-l-4 border-emerald-500 italic text-slate-700 text-xs md:text-sm">
                       <p className="font-semibold text-emerald-800 not-italic mb-1 flex items-center gap-1.5 text-xs">
-                        <Volume2 className="w-4 h-4" /> Bản ghi thuyết minh tự động:
+                        <Volume2 className="w-4 h-4" /> {t("Bản ghi thuyết minh tự động:")}
                       </p>
                       "{translation.narrationScript}"
                     </div>
@@ -333,7 +347,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
             {/* Quick Actions Card (Desktop & Mobile) */}
             <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
               <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Thao tác nhanh
+                {t("Thao tác nhanh")}
               </h3>
 
               <div className="grid grid-cols-2 gap-2.5">
@@ -343,7 +357,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                   className="flex items-center justify-center gap-2 py-3 px-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold text-xs transition-colors border border-sky-100 text-center"
                 >
                   <Navigation className="w-4 h-4 text-sky-600 shrink-0" />
-                  <span>Chỉ đường Maps</span>
+                  <span>{t("Chỉ đường Maps")}</span>
                 </button>
 
                 <button
@@ -355,7 +369,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                   }`}
                 >
                   <Heart className={`w-4 h-4 ${isFav ? 'fill-rose-500 text-rose-500' : 'text-slate-400'} shrink-0`} />
-                  <span>{isFav ? 'Đã yêu thích' : 'Lưu di tích'}</span>
+                  <span>{isFav ? t("Đã yêu thích") : t("Lưu di tích")}</span>
                 </button>
               </div>
             </div>
@@ -368,26 +382,26 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                 </div>
                 <div>
                   <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
-                    Hỏi Trợ lý Voice AI
+                    {t("Hỏi Trợ lý Voice AI")}
                     <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/30 text-emerald-300">
-                      Ngữ cảnh POI
+                      {t("Ngữ cảnh POI")}
                     </span>
                   </h3>
-                  <p className="text-[11px] text-teal-200">Tìm hiểu sâu hơn về {poi.name}</p>
+                  <p className="text-[11px] text-teal-200">{t("Tìm hiểu sâu hơn về")} {poi.name}</p>
                 </div>
               </div>
 
               {/* Preset Questions Pills */}
               <div className="space-y-2">
                 <span className="text-[11px] font-medium text-slate-300 block">
-                  Câu hỏi gợi ý:
+                  {t("Câu hỏi gợi ý:")}
                 </span>
                 <div className="space-y-1.5">
                   {[
-                    'Địa danh này được xây dựng năm nào?',
-                    'Có những huyền tích lịch sử nào ở đây?',
-                    'Xung quanh đây có món ngon nào?',
-                    'Giờ mở cửa và vé tham quan ra sao?',
+                    t("Địa danh này được xây dựng năm nào?"),
+                    t("Có những huyền tích lịch sử nào ở đây?"),
+                    t("Xung quanh đây có món ngon nào?"),
+                    t("Giờ mở cửa và vé tham quan ra sao?"),
                   ].map((q, idx) => (
                     <button
                       key={idx}
@@ -408,7 +422,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                     type="text"
                     value={customQuestion}
                     onChange={(e) => setCustomQuestion(e.target.value)}
-                    placeholder="Hỏi bất kỳ điều gì về điểm này..."
+                    placeholder={t("Hỏi bất kỳ điều gì về điểm này...")}
                     className="w-full pl-3.5 pr-10 py-2.5 bg-slate-800/90 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400"
                   />
                   <button
@@ -425,14 +439,14 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
               <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
                 <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                   <Compass className="w-4 h-4 text-emerald-600" />
-                  Thuộc tour tham quan
+                  {t("Thuộc tour tham quan")}
                 </h3>
                 <div className="space-y-2">
                   {relatedTours.map((tour) => (
                     <Link key={tour.id} href="/tours"
                       className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2 text-xs hover:bg-slate-50">
                       <span className="font-semibold text-slate-800 truncate">{tour.name}</span>
-                      <span className="text-slate-400 shrink-0">{tour.pois?.length ?? 0} trạm</span>
+                      <span className="text-slate-400 shrink-0">{tour.pois?.length ?? 0} {t("trạm")}</span>
                     </Link>
                   ))}
                 </div>
@@ -443,7 +457,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
             <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
               <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                 <MapPin className="w-4 h-4 text-emerald-600" />
-                Điểm di tích lân cận
+                {t("Điểm di tích lân cận")}
               </h3>
 
               <div className="space-y-2.5">
@@ -463,7 +477,7 @@ function PoiDetailContent({ poi, pois, tours }: { poi: Poi; pois: Poi[]; tours: 
                         {item.name}
                       </h4>
                       <p className="text-[10px] text-slate-500 mt-0.5">
-                        {item.ward?.name} • Bán kính {item.radiusMeters}m
+                        {item.ward?.name} {t("• Bán kính")} {item.radiusMeters}m
                       </p>
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-all shrink-0" />

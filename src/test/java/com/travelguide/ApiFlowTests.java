@@ -172,7 +172,7 @@ class ApiFlowTests {
                   }]
                 }
                 """.formatted(logId, deviceId, poiId, qrCode,
-                LocalDateTime.now().minusSeconds(12), LocalDateTime.now());
+                LocalDateTime.now().minusSeconds(12).withNano(0), LocalDateTime.now().withNano(0));
 
         mvc.perform(post("/api/v1/app/playback-logs")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -180,6 +180,26 @@ class ApiFlowTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accepted").value(1))
                 .andExpect(jsonPath("$.rejected").value(0));
+
+        // One live listen, then stale/different-device updates. Only the same play can advance.
+        var progress = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(body);
+        var item = (com.fasterxml.jackson.databind.node.ObjectNode) progress.path("logs").get(0);
+        item.put("progress", true).put("listenedSeconds", 15);
+        mvc.perform(post("/api/v1/app/playback-logs")
+                        .contentType(MediaType.APPLICATION_JSON).content(progress.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.accepted").value(1));
+        item.put("listenedSeconds", 18).put("deviceId", UUID.randomUUID().toString());
+        mvc.perform(post("/api/v1/app/playback-logs")
+                        .contentType(MediaType.APPLICATION_JSON).content(progress.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.duplicates").value(1));
+        item.put("listenedSeconds", 10).put("deviceId", deviceId);
+        mvc.perform(post("/api/v1/app/playback-logs")
+                        .contentType(MediaType.APPLICATION_JSON).content(progress.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.duplicates").value(1));
+        mvc.perform(get("/api/v1/admin/playback-logs").param("poiId", String.valueOf(poiId))
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].listenedSeconds").value(15));
 
         // Duplicate must be ignored
         mvc.perform(post("/api/v1/app/playback-logs")
@@ -198,6 +218,19 @@ class ApiFlowTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.validListens").value(1))
                 .andExpect(jsonPath("$.qrScans").value(1));
+
+        // Repeated progress updates are a single listen at the POI, without GPS.
+        var local = LocalDateTime.parse(item.get("startTime").asText()).plusHours(7);
+        String heatUrl = "/api/v1/admin/analytics/listen-heatmap?from=" + local.toLocalDate()
+                + "&to=" + local.toLocalDate() + "&hourFrom=" + local.getHour()
+                + "&hourTo=" + local.getHour() + "&dayOfWeek=" + local.getDayOfWeek().getValue();
+        mvc.perform(get(heatUrl).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].poiId").value(poiId))
+                .andExpect(jsonPath("$[0].latitude").value(10.7681))
+                .andExpect(jsonPath("$[0].listens").value(1));
+        mvc.perform(get(heatUrl + "&tourId=999999").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
 
         // Delta sync with the current version returns no changed POIs.
         mvc.perform(get("/api/v1/app/sync")
