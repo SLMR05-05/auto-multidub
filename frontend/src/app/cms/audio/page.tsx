@@ -5,6 +5,7 @@ import { Volume2, Upload, Play, Pause, Sparkles, FileAudio, CheckCircle } from '
 import { listCmsPois, getCmsPoiEditor, uploadPoiAudio, type CmsPoi, type CmsPoiAudio } from '@/services/cmsPois';
 import { listCmsLanguages } from '@/services/cmsLanguages';
 import { apiUrl } from '@/services/api';
+import { findVoice } from '@/utils/speechVoice';
 import { mediaFileError } from '@/utils/poiEditor';
 import LocalMediaPreview from '@/components/cms/LocalMediaPreview';
 import type { Language } from '@/types';
@@ -105,94 +106,61 @@ export default function CmsAudioPage() {
   const [ttsError, setTtsError] = useState('');
   const [isPlayingTts, setIsPlayingTts] = useState(false);
 
-  const piper = useRef<{ request: AbortController; audio?: HTMLAudioElement; url?: string } | null>(null);
+  const preview = useRef<SpeechSynthesisUtterance | null>(null);
 
-  function stopPiper() {
-    const preview = piper.current;
-    if (!preview) return;
-    piper.current = null;
-    preview.request.abort();
-    preview.audio?.pause();
-    if (preview.url) URL.revokeObjectURL(preview.url);
+  function stopPreview() {
+    if (!preview.current) return;
+    preview.current = null;
+    window.speechSynthesis.cancel();
   }
 
-  useEffect(() => stopPiper, []);
+  useEffect(() => stopPreview, []);
 
-  async function playVietnamese() {
-    const preview: NonNullable<typeof piper.current> = { request: new AbortController() };
-    piper.current = preview;
-    setTtsError('');
-    setIsPlayingTts(true);
-    const finish = (error = '') => {
-      if (piper.current !== preview) return;
-      stopPiper();
+  async function handleTestTts() {
+    if (preview.current) {
+      stopPreview();
       setIsPlayingTts(false);
-      setTtsError(error);
-    };
-    try {
-      const response = await fetch('/api/tts-vi', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: ttsText }),
-        signal: preview.request.signal,
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.error || 'Không gọi được Piper.');
-      }
-      const audioFile = await response.blob();
-      if (piper.current !== preview) return;
-      preview.url = URL.createObjectURL(audioFile);
-      preview.audio = new Audio(preview.url);
-      preview.audio.onended = () => finish();
-      preview.audio.onerror = () => finish('Không phát được âm thanh tiếng Việt.');
-      await preview.audio.play();
-    } catch (error) {
-      finish(error instanceof Error ? error.message : 'Không phát được giọng tiếng Việt.');
-    }
-  }
-
-  const handleTestTts = () => {
-    if (ttsLang === 'vi') {
-      if (piper.current) {
-        stopPiper();
-        setIsPlayingTts(false);
-      } else {
-        void playVietnamese();
-      }
       return;
     }
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      if (isPlayingTts) {
-        setIsPlayingTts(false);
-        return;
-      }
-      const u = new SpeechSynthesisUtterance(ttsText);
-      const locale = languages.find((language) => language.code === ttsLang)?.localeTts ?? ttsLang;
-      const normalize = (tag: string) => tag.replace(/_/g, '-').toLowerCase();
-      const target = normalize(locale);
-      const voices = window.speechSynthesis.getVoices();
-      const voice = voices.find((item) => normalize(item.lang) === target)
-        ?? voices.find((item) => normalize(item.lang).split('-')[0] === target.split('-')[0]);
-
-      if (!voice) {
-        setIsPlayingTts(false);
-        setTtsError('Trình duyệt chưa có giọng đọc phù hợp (' + locale + '). Hãy kiểm tra giọng nói trên thiết bị hoặc thử lại sau khi danh sách giọng đã tải.');
-        return;
-      }
-
-      setTtsError('');
-      u.voice = voice;
-      u.lang = voice.lang;
-      setIsPlayingTts(true);
-      u.onend = () => setIsPlayingTts(false);
-      u.onerror = () => setIsPlayingTts(false);
-      window.speechSynthesis.speak(u);
-    } else {
-      setTtsError('Trình duyệt không hỗ trợ Web Speech Synthesis.');
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      setTtsError('Trình duyệt không hỗ trợ Web Speech API.');
+      return;
     }
-  };
+
+    const locale = languages.find((language) => language.code === ttsLang)?.localeTts || ttsLang;
+    const utterance = new SpeechSynthesisUtterance(ttsText.trim());
+    preview.current = utterance;
+    setTtsError('');
+    setIsPlayingTts(true);
+
+    const finish = (message = '') => {
+      if (preview.current !== utterance) return;
+      preview.current = null;
+      setIsPlayingTts(false);
+      setTtsError(message);
+    };
+    const failed = () => finish('Không phát được giọng đọc (' + locale + '). Hãy thử lại hoặc chọn ngôn ngữ khác.');
+
+    try {
+      const voice = await findVoice(locale);
+      if (preview.current !== utterance) return;
+      if (!voice) {
+        finish('Thiết bị chưa có giọng đọc phù hợp (' + locale + '). Hãy cài thêm giọng đọc hoặc chọn ngôn ngữ khác.');
+        return;
+      }
+
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+      utterance.onend = () => finish();
+      utterance.onerror = failed;
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      if (synth.paused) synth.resume();
+      synth.speak(utterance);
+    } catch {
+      failed();
+    }
+  }
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -285,18 +253,18 @@ export default function CmsAudioPage() {
               Sân chơi Thử giọng TTS (TTS Playground)
             </h2>
             <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full">
-              Piper / Web Speech
+              Web Speech API
             </span>
           </div>
 
           <div className="space-y-3">
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Chọn ngôn ngữ thử nghiệm</label>
+              <label htmlFor="tts-language" className="text-xs font-semibold text-slate-700 block mb-1">Chọn ngôn ngữ thử nghiệm</label>
               <select
+                id="tts-language"
                 value={ttsLang}
                 onChange={(e) => {
-                  stopPiper();
-                  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                  stopPreview();
                   setIsPlayingTts(false);
                   setTtsError('');
                   setTtsLang(e.target.value);
@@ -312,8 +280,9 @@ export default function CmsAudioPage() {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Nội dung kịch bản văn bản</label>
+              <label htmlFor="tts-script" className="text-xs font-semibold text-slate-700 block mb-1">Nội dung kịch bản văn bản</label>
               <textarea
+                id="tts-script"
                 rows={4}
                 value={ttsText}
                 onChange={(e) => setTtsDrafts({ ...ttsDrafts, [ttsLang]: e.target.value })}
