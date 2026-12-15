@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Objects;
 
 @Service
 public class PlaybackService {
@@ -49,7 +50,7 @@ public class PlaybackService {
 
     /**
      * Idempotent batch ingestion (FR-CON-09). Each log carries a client UUID;
-     * duplicates are silently ignored.
+     * Live players reuse the UUID and send cumulative progress. Older clients remain insert-only.
      */
     @Transactional
     public PlaybackBatchResponse ingest(PlaybackBatchRequest request) {
@@ -61,7 +62,8 @@ public class PlaybackService {
 
         for (PlaybackLogRequest item : request.logs()) {
             try {
-                if (logs.existsById(item.id())) {
+                boolean existing = logs.existsById(item.id());
+                if (existing && !Boolean.TRUE.equals(item.progress())) {
                     duplicates++;
                     continue;
                 }
@@ -105,6 +107,30 @@ public class PlaybackService {
                 boolean completed = duration > 0
                         ? listened >= duration * 0.95
                         : Boolean.TRUE.equals(item.completed());
+
+                if (existing) {
+                    // Late requests must never shorten a listen or change the identity of a play.
+                    PlaybackLog previous = logs.lockById(item.id()).orElse(null);
+                    if (previous == null || !previous.getDeviceId().equals(item.deviceId())
+                            || !previous.getPoiId().equals(item.poiId())
+                            || previous.getTriggerType() != item.triggerType()
+                            || previous.getAudioMode() != item.audioMode()
+                            || !previous.getLanguageCode().equals(language)
+                            || !Objects.equals(previous.getQrCode(), qr == null ? null : qr.getCode())
+                            || !previous.getStartTime().equals(item.startTime())
+                            || end == null || (previous.getEndTime() != null && end.isBefore(previous.getEndTime()))
+                            || listened < previous.getListenedSeconds()
+                            || (listened == previous.getListenedSeconds() && (!completed || previous.isCompleted()))) {
+                        duplicates++;
+                        continue;
+                    }
+                    previous.setEndTime(end);
+                    previous.setListenedSeconds(listened);
+                    previous.setCompleted(previous.isCompleted() || completed);
+                    previous.setValidListen(previous.isValidListen() || listened >= minListen);
+                    accepted++;
+                    continue;
+                }
 
                 PlaybackLog log = new PlaybackLog();
                 log.setId(item.id());

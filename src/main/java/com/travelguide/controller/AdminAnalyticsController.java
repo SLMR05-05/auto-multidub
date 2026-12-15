@@ -39,6 +39,15 @@ public class AdminAnalyticsController {
         return analytics.topPois(from, to, limit, languageCode, triggerType, tourId);
     }
 
+    @GetMapping("/listen-heatmap")
+    public java.util.List<ListenSpot> listenHeatmap(@RequestParam LocalDate from, @RequestParam LocalDate to,
+                                                    @RequestParam(required = false) Integer hourFrom,
+                                                    @RequestParam(required = false) Integer hourTo,
+                                                    @RequestParam(required = false) Integer dayOfWeek,
+                                                    @RequestParam(required = false) Long tourId) {
+        return analytics.listenHeatmap(from, to, hourFrom, hourTo, dayOfWeek, tourId);
+    }
+
     @GetMapping("/heatmap")
     public HeatmapResponse heatmap(@RequestParam(required = false) LocalDate from,
                                    @RequestParam(required = false) LocalDate to,
