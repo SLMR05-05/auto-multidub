@@ -18,11 +18,13 @@ export default function CmsHeatmapMap({ cells, minDevices }: { cells: Cell[]; mi
     let cancelled = false;
     void import('leaflet').then((L) => {
       if (cancelled || !containerRef.current) return;
-      const center = cells.length
-        ? [cells.reduce((sum, cell) => sum + cell.latitude, 0) / cells.length,
-           cells.reduce((sum, cell) => sum + cell.longitude, 0) / cells.length] as [number, number]
-        : [10.7626, 106.7045] as [number, number];
-      map = L.map(containerRef.current, { zoomControl: true }).setView(center, 14);
+      map = L.map(containerRef.current, { zoomControl: true });
+      if (cells.length) {
+        const bounds = L.latLngBounds(cells.map(cell => L.latLng(cell.latitude, cell.longitude)));
+        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
+      } else {
+        map.setView([10.7626, 106.7045], 14);
+      }
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap',
         subdomains: 'abc',
@@ -48,7 +50,9 @@ export default function CmsHeatmapMap({ cells, minDevices }: { cells: Cell[]; mi
 
   return (
     <div className="relative">
-      <div ref={containerRef} className="h-[360px] w-full rounded-xl border border-slate-200" aria-label="Bản đồ nhiệt theo tọa độ" />
+      <div className="relative isolate h-[360px] w-full overflow-hidden rounded-xl border border-slate-200">
+        <div ref={containerRef} className="h-full w-full" aria-label="Bản đồ nhiệt theo tọa độ" />
+      </div>
       <p className="mt-2 text-xs text-slate-500">
         Ô có dưới {minDevices} thiết bị đã được ẩn. Kích thước vòng tròn tỷ lệ với số thiết bị.
       </p>

@@ -1,6 +1,13 @@
 package com.travelguide;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travelguide.entity.AudioMode;
+import com.travelguide.entity.PlaybackLog;
+import com.travelguide.entity.Poi;
+import com.travelguide.entity.Tour;
+import com.travelguide.entity.TourPoi;
+import com.travelguide.entity.TriggerType;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -8,6 +15,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -48,6 +58,50 @@ class HeatmapFilterTests {
                                     + DATE + "T10:0" + i + ":00\"}]}"))
                     .andExpect(status().isOk());
         }
+    }
+
+    @Test
+    @Transactional
+    void filtersByTourMembership(@Autowired EntityManager em) throws Exception {
+        Poi poi = new Poi();
+        poi.setCode("heatmap-stop");
+        poi.setName("Heatmap stop");
+        em.persist(poi);
+        Tour tour = new Tour();
+        tour.setCode("heatmap-tour");
+        tour.setName("Heatmap tour");
+        em.persist(tour);
+        TourPoi stop = new TourPoi();
+        stop.setTour(tour);
+        stop.setPoi(poi);
+        stop.setOrderIndex(1);
+        em.persist(stop);
+
+        for (int i = 0; i < 6; i++) {
+            String device = "heat-tour-" + i;
+            seedDevice(device);
+            if (i == 5) continue; // The sixth device never listened to this tour.
+            PlaybackLog log = new PlaybackLog();
+            log.setId("listen-" + device);
+            log.setDeviceId(device);
+            log.setPoiId(poi.getId());
+            log.setLanguageCode("vi");
+            log.setTriggerType(TriggerType.GPS);
+            log.setAudioMode(AudioMode.PRERECORDED);
+            log.setStartTime(LocalDateTime.parse(DATE + "T10:01:00"));
+            log.setListenedSeconds(12);
+            log.setValidListen(true);
+            em.persist(log);
+        }
+        em.flush();
+        String token = adminToken();
+        String url = "/api/v1/admin/analytics/heatmap?from=" + DATE + "&to=" + DATE + "&tourId=";
+        mvc.perform(get(url + tour.getId()).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells[0].deviceCount").value(5));
+        mvc.perform(get(url + 999999).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells.length()").value(0));
     }
 
     @Test

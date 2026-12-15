@@ -47,12 +47,6 @@ public class AnalyticsService {
     @org.springframework.beans.factory.annotation.Autowired
     public AnalyticsService(PlaybackLogRepository playbackLogs, TrackingSessionRepository sessions,
                             LocationPointRepository locationPoints, PoiRepository pois,
-                            QrCodeRepository qrCodes, DeviceRepository deviceRepository) {
-        this(playbackLogs, sessions, locationPoints, pois, qrCodes, deviceRepository, null);
-    }
-
-    public AnalyticsService(PlaybackLogRepository playbackLogs, TrackingSessionRepository sessions,
-                            LocationPointRepository locationPoints, PoiRepository pois,
                             QrCodeRepository qrCodes, DeviceRepository deviceRepository,
                             TourPoiRepository tourPois) {
         this.playbackLogs = playbackLogs;
