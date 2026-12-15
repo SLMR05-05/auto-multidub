@@ -32,6 +32,51 @@ class ApiFlowTests {
     private ObjectMapper mapper;
 
     @Test
+    @org.springframework.transaction.annotation.Transactional
+    void historyTracksSignedInProgressButNotGuestPlaysOnTheSameDevice(
+            @Autowired jakarta.persistence.EntityManager em) throws Exception {
+        var poi = new com.travelguide.entity.Poi();
+        poi.setCode("history-test");
+        poi.setName("History test");
+        em.persist(poi);
+        em.flush();
+        String deviceId = UUID.randomUUID().toString();
+        var registration = mvc.perform(post("/api/v1/auth/register")
+                        .header("X-Device-Id", deviceId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(java.util.Map.of(
+                                "email", UUID.randomUUID() + "@example.com",
+                                "password", "Valid123!", "fullName", "History test"))))
+                .andExpect(status().isOk()).andReturn();
+        String bearer = "Bearer " + mapper.readTree(registration.getResponse().getContentAsString())
+                .get("token").asText();
+        var payload = mapper.createObjectNode();
+        var play = payload.putArray("logs").addObject()
+                .put("id", UUID.randomUUID().toString()).put("deviceId", deviceId)
+                .put("poiId", poi.getId()).put("languageCode", "vi")
+                .put("triggerType", "MANUAL").put("audioMode", "PRERECORDED")
+                .put("startTime", "2026-05-15T10:00:00").put("endTime", "2026-05-15T10:00:12")
+                .put("progress", true);
+        for (int seconds : new int[]{2, 12}) {
+            play.put("listenedSeconds", seconds);
+            mvc.perform(post("/api/v1/app/playback-logs").header("Authorization", bearer)
+                            .contentType(MediaType.APPLICATION_JSON).content(payload.toString()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.accepted").value(1));
+        }
+        play.put("listenedSeconds", 18);
+        mvc.perform(post("/api/v1/app/playback-logs")
+                        .contentType(MediaType.APPLICATION_JSON).content(payload.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.duplicates").value(1));
+        play.put("id", UUID.randomUUID().toString());
+        mvc.perform(post("/api/v1/app/playback-logs")
+                        .contentType(MediaType.APPLICATION_JSON).content(payload.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.accepted").value(1));
+        mvc.perform(get("/api/v1/user/history").header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].listenedSeconds").value(12));
+    }
+
+    @Test
     void repeatedFailedLoginsLockTheAccount() throws Exception {
         String email = UUID.randomUUID() + "@example.com";
         mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)

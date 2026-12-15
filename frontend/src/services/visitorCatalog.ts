@@ -1,3 +1,4 @@
+import { visitorTranslator } from '@/i18n/visitor';
 import type { Poi, PoiAudio, PoiImage, PoiStatus, Tour, TourStatus, Ward } from '@/types';
 import { apiUrl, requestJson } from './api';
 
@@ -66,20 +67,26 @@ interface QrResponse {
   poi: PoiMedia & { summary: PoiData };
 }
 
-function adaptPoi(data: PoiData, media: PoiMedia, requestedLanguage: string): Poi {
-  const { id, name, languageCode, wardName, busStopName } = data;
-  const audios: PoiAudio[] = media.audios.map((audio) => ({
+function adaptPoi(data: PoiData, media: PoiMedia, requestedLanguage: string, originalName = data.name): Poi {
+  const { id } = data;
+  const t = visitorTranslator(requestedLanguage);
+  const hasTranslation = data.languageCode === requestedLanguage;
+  const name = hasTranslation ? data.name : t.known(data.name);
+  const description = data.description?.trim() ?? '';
+  const script = media.ttsScript?.trim() || description;
+  const languageCode = data.languageCode;
+  const wardName = data.wardName && t.known(data.wardName);
+  const busStopName = data.busStopName === `Trạm ${originalName}` ? t('Trạm {0}', name)
+    : data.busStopName && t.known(data.busStopName);
+  const audios: PoiAudio[] = media.audios.filter(audio => audio.streamUrl).map((audio) => ({
     ...audio,
     poiId: id,
     audioUrl: apiUrl(audio.streamUrl),
     isPrerecorded: true,
   }));
 
-  // Audio fallback chain: selected -> en -> vi (FR-NAR-02 / FR-DET-04)
-  const preferredAudio = audios.find((a) => a.languageCode === requestedLanguage)
-    ?? audios.find((a) => a.languageCode === 'en')
-    ?? audios.find((a) => a.languageCode === 'vi')
-    ?? audios[0];
+  // A recording in another language must never override the selected translation.
+  const preferredAudio = audios.find(a => a.languageCode === requestedLanguage && a.audioUrl);
   const filteredAudios = preferredAudio ? [preferredAudio] : [];
   const images: PoiImage[] = media.images.map((image) => ({
     id: image.id,
@@ -92,6 +99,7 @@ function adaptPoi(data: PoiData, media: PoiMedia, requestedLanguage: string): Po
   images.sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.orderIndex - b.orderIndex);
   return {
     ...data,
+    name,
     isDeleted: data.status === 'ARCHIVED',
     wardId: data.wardId ?? undefined,
     ward: data.wardId != null && wardName ? { id: data.wardId, name: wardName, district: '', city: '' } : undefined,
@@ -100,7 +108,8 @@ function adaptPoi(data: PoiData, media: PoiMedia, requestedLanguage: string): Po
     cooldownMinutes: data.cooldownMinutes ?? undefined,
     translations: [{
       id, poiId: id, languageCode, title: name,
-      description: data.description ?? '', narrationScript: media.ttsScript ?? '',
+      description: description === 'không' ? '' : description,
+      narrationScript: hasTranslation && script !== 'không' ? script : '',
     }],
     audios: filteredAudios,
     images,
@@ -117,8 +126,9 @@ export interface VisitorCatalog {
 
 export async function getVisitorCatalog(language: string, signal: AbortSignal): Promise<VisitorCatalog> {
   const response = await requestJson<SyncResponse>(`/api/v1/app/sync?lang=${encodeURIComponent(language)}`, { signal });
+  const t = visitorTranslator(language);
   const pois = response.pois.filter((poi) => poi.status === 'PUBLISHED')
-    .map((poi) => adaptPoi({ ...poi, name: poi.localizedName }, poi, language));
+    .map((poi) => adaptPoi({ ...poi, name: poi.localizedName }, poi, language, poi.name));
   const byId = new Map(pois.map((poi) => [poi.id, poi]));
   const wards = new Map<number, Ward>();
   for (const poi of pois) {
@@ -130,7 +140,9 @@ export async function getVisitorCatalog(language: string, signal: AbortSignal): 
       return poi ? [{ poi, orderIndex }] : [];
     });
     return {
-      ...tour, description: tour.description ?? undefined,
+      ...tour,
+      name: t.known(tour.name),
+      description: tour.description ? t.known(tour.description) : undefined,
 
       coverImageUrl: stops[0]?.poi.images?.[0]?.imageUrl,
       pois: stops,

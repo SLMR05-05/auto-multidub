@@ -15,13 +15,15 @@ export const useLanguageStore = create<LanguageState>((set, get) => ({
   languages: [],
   loadLanguages: async () => {
     try {
+      const saved = localStorage.getItem('seminar.visitor.lang');
+      if (saved) set({ currentLang: saved });
+    } catch { /* Storage is optional. */ }
+    try {
       const languages = await listPublicLanguages();
-      set({ languages });
       const current = get().currentLang;
-      if (!languages.some((l) => l.code === current && l.isActive)) {
-        const fallback = languages.find((l) => l.code === 'en' && l.isActive) ?? languages.find((l) => l.isActive);
-        if (fallback) set({ currentLang: fallback.code });
-      }
+      const active = languages.filter(l => l.isActive);
+      const selected = active.find(l => l.code === current) ?? active.find(l => l.code === 'vi') ?? active.find(l => l.isDefault) ?? active[0];
+      set({ languages, currentLang: selected?.code ?? get().currentLang });
     } catch {
       // Keep the UI usable even if the language endpoint is unavailable.
     }
@@ -31,7 +33,7 @@ export const useLanguageStore = create<LanguageState>((set, get) => ({
     const found = get().languages.find((l) => l.code === code && l.isActive);
     if (found) {
       set({ currentLang: code });
-      if (typeof window !== 'undefined') localStorage.setItem('seminar.visitor.lang', code);
+      try { localStorage.setItem('seminar.visitor.lang', code); } catch { /* private mode */ }
     }
   },
 

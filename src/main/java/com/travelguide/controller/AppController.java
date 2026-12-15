@@ -15,6 +15,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -31,6 +32,7 @@ public class AppController {
     private final TourService tours;
     private final QrCodeService qrCodes;
     private final PlaybackService playback;
+    private final CurrentUserService currentUser;
     private final TrackingService tracking;
     private final DeviceService devices;
     private final OfflinePackageService packages;
@@ -39,12 +41,14 @@ public class AppController {
     public AppController(SyncService sync, PoiService pois, TourService tours,
                          QrCodeService qrCodes, PlaybackService playback,
                          TrackingService tracking, DeviceService devices,
-                         OfflinePackageService packages, GeofenceService geofence) {
+                         OfflinePackageService packages, GeofenceService geofence,
+                         CurrentUserService currentUser) {
         this.sync = sync;
         this.pois = pois;
         this.tours = tours;
         this.qrCodes = qrCodes;
         this.playback = playback;
+        this.currentUser = currentUser;
         this.tracking = tracking;
         this.devices = devices;
         this.packages = packages;
@@ -103,8 +107,10 @@ public class AppController {
     }
 
     @PostMapping("/playback-logs")
-    public PlaybackBatchResponse playbackLogs(@Valid @RequestBody PlaybackBatchRequest request) {
-        return playback.ingest(request);
+    public PlaybackBatchResponse playbackLogs(@Valid @RequestBody PlaybackBatchRequest request,
+                                              Authentication authentication) {
+        // A shared device can play anonymously after a visitor signs out.
+        return playback.ingest(request, authentication == null ? null : currentUser.get().getId());
     }
 
     @PostMapping("/tracking/sessions")

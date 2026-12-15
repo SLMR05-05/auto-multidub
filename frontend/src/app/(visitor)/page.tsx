@@ -1,6 +1,8 @@
 'use client';
 
+import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
 import { useState } from 'react';
+import VisitorLanguageSelect from '@/components/visitor/VisitorLanguageSelect';
 import MapView from '@/components/visitor/MapView';
 import { VisitorCatalogContent } from '@/components/visitor/VisitorCatalog';
 import type { VisitorCatalog } from '@/services/visitorCatalog';
@@ -25,21 +27,30 @@ import Link from 'next/link';
 const PLACEHOLDER = '/images/poi-placeholder.svg';
 
 export default function VisitorHomePage() {
-  return <VisitorCatalogContent>{(catalog) => <VisitorHomePageContent {...catalog} />}</VisitorCatalogContent>;
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  return <VisitorCatalogContent>{(catalog) => (
+    <VisitorHomePageContent {...catalog} selectedId={selectedId} setSelectedId={setSelectedId} />
+  )}</VisitorCatalogContent>;
 }
 
-function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+function VisitorHomePageContent({ pois, wards, selectedId, setSelectedId }: VisitorCatalog & {
+  selectedId: number | null;
+  setSelectedId: (id: number | null) => void;
+}) {
+  const t = useVisitorTranslation();
   const [search, setSearch] = useState('');
   const [selectedWard, setSelectedWard] = useState<number | 'ALL'>('ALL');
 
-  const { playPoi } = usePlayerStore();
+  const playPoi = usePlayerStore(state => state.playPoi);
   const autoPlayEnabled = useSettingsStore((s) => s.autoPlay);
   const toggleAutoPlay = useSettingsStore((s) => s.setAutoPlay);
   const { isFavorite, toggleFavorite } = useFavoriteStore();
 
   const handleSelectPoi = (poi: Poi) => setSelectedId(poi.id);
-  const handlePlayPoi = (poi: Poi) => playPoi(poi, true);
+  const handlePlayPoi = (poi: Poi) => {
+    setSelectedId(poi.id);
+    playPoi(poi, true);
+  };
 
   const filteredPois = pois.filter((poi) => {
     const matchSearch = poi.name.toLowerCase().includes(search.toLowerCase());
@@ -51,10 +62,10 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
 
   return (
     <div className="relative flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-[calc(100dvh-4rem)] md:flex-row">
-      <h1 className="sr-only">Auto-Narration — Bản đồ thuyết minh Quận 4</h1>
+      <h1 className="sr-only">{t("Auto-Narration — Bản đồ thuyết minh Quận 4")}</h1>
       <header className="relative z-30 flex shrink-0 items-center justify-between gap-2 bg-[#12231e] px-3.5 py-2.5 md:hidden">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-400">Quận 4 · TP.HCM</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-400">{t("Quận 4 · TP.HCM")}</p>
           <p className="flex min-w-0 items-center gap-1.5 text-[15px] font-extrabold text-white">
             <Compass className="h-4 w-4 text-emerald-400" aria-hidden="true" />
             <span className="truncate">Auto-Narration</span>
@@ -62,15 +73,16 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          <VisitorLanguageSelect />
           <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 py-1 pl-2.5 pr-1.5">
             <Radio className={`h-3.5 w-3.5 ${autoPlayEnabled ? 'text-emerald-400' : 'text-white/40'}`} aria-hidden="true" />
-            <span className="text-[11px] font-semibold text-white/80">Tự động</span>
+            <span className="sr-only">{t("Tự động")}</span>
             <button
               onClick={() => toggleAutoPlay(!autoPlayEnabled)}
               role="switch"
               aria-checked={autoPlayEnabled}
-              aria-label={autoPlayEnabled ? 'Tắt tự động phát khi đến gần' : 'Bật tự động phát khi đến gần'}
-              title="Bật/Tắt tự động kích hoạt âm thanh khi đến gần"
+              aria-label={autoPlayEnabled ? t("Tắt tự động phát khi đến gần") : t("Bật tự động phát khi đến gần")}
+              title={t("Bật/Tắt tự động kích hoạt âm thanh khi đến gần")}
               className={`relative h-6 w-10 shrink-0 rounded-full p-0.5 transition-colors ${
                 autoPlayEnabled ? 'bg-emerald-600' : 'bg-white/20'
               }`}
@@ -84,7 +96,7 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
           <Link
             href="/settings"
             className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-white/5 text-white/75"
-            aria-label="Cài đặt trải nghiệm"
+            aria-label={t("Cài đặt trải nghiệm")}
           >
             <Settings className="h-4 w-4" aria-hidden="true" />
           </Link>
@@ -95,9 +107,9 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
         <div className="space-y-3 border-b border-white/10 p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-400">Cẩm nang số · Quận 4</p>
-              <p className="mt-1 font-display text-[26px] font-semibold leading-tight text-white">Khám phá Quận 4</p>
-              <p className="mt-0.5 text-[12px] leading-relaxed text-white/55">Thuyết minh tự động theo GPS và mã QR.</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-400">{t("Cẩm nang số · Quận 4")}</p>
+              <p className="mt-1 font-display text-[26px] font-semibold leading-tight text-white">{t("Khám phá Quận 4")}</p>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-white/55">{t("Thuyết minh tự động theo GPS và mã QR.")}</p>
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1">
@@ -107,7 +119,7 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
                 onClick={() => toggleAutoPlay(!autoPlayEnabled)}
                 role="switch"
                 aria-checked={autoPlayEnabled}
-                aria-label={autoPlayEnabled ? 'Tắt tự động phát GPS' : 'Bật tự động phát GPS'}
+                aria-label={autoPlayEnabled ? t("Tắt tự động phát GPS") : t("Bật tự động phát GPS")}
                 className={`flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${
                   autoPlayEnabled ? 'justify-end bg-emerald-500' : 'justify-start bg-white/20'
                 }`}
@@ -118,7 +130,7 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
           </div>
 
           <div className="relative">
-            <label htmlFor="visitor-search" className="sr-only">Tìm kiếm điểm di tích, ẩm thực</label>
+            <label htmlFor="visitor-search" className="sr-only">{t("Tìm kiếm điểm di tích, ẩm thực")}</label>
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" aria-hidden="true" />
             <input
               id="visitor-search"
@@ -127,7 +139,7 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
               autoComplete="off"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm điểm di tích, quán ăn…"
+              placeholder={t("Tìm điểm di tích, quán ăn…")}
               className="w-full rounded-xl border border-white/15 bg-white/5 py-2.5 pl-9 pr-3 text-[13px] text-white outline-none transition-colors placeholder:text-white/35 hover:border-white/25 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
             />
           </div>
@@ -139,7 +151,7 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
                 selectedWard === 'ALL' ? 'bg-emerald-600 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white'
               }`}
             >
-              Tất cả · {pois.length}
+              {t("Tất cả ·")} {pois.length}
             </button>
             {wards.map((w) => (
               <button
@@ -149,7 +161,7 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
                   selectedWard === w.id ? 'bg-emerald-600 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                P. {w.name}
+                {w.name}
               </button>
             ))}
           </div>
@@ -170,8 +182,8 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
                 <button
                   onClick={() => toggleFavorite(selectedPoi.id)}
                   className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-[#0d1f1a]/70 text-white backdrop-blur-sm transition-colors hover:text-rose-300"
-                  title="Yêu thích"
-                  aria-label={isFavorite(selectedPoi.id) ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
+                  title={t("Yêu thích")}
+                  aria-label={isFavorite(selectedPoi.id) ? t("Bỏ yêu thích") : t("Thêm vào yêu thích")}
                 >
                   <Heart className={`h-3.5 w-3.5 ${isFavorite(selectedPoi.id) ? 'fill-rose-400 text-rose-400' : ''}`} aria-hidden="true" />
                 </button>
@@ -180,9 +192,12 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
               <div className="min-w-0 flex-1">
                 <div className="mb-1 flex flex-wrap items-center gap-1.5">
                   <span className="rounded-full border border-emerald-400/30 bg-emerald-400/15 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
-                    {selectedPoi.ward?.name || 'Quận 4'}
+                    {selectedPoi.ward?.name || t("Quận 4")}
                   </span>
-                  <span className="text-[12px] text-white/55">Bán kính {selectedPoi.radiusMeters}m</span>
+                  <span className="text-[12px] text-white/55">{t("Bán kính")} {selectedPoi.radiusMeters}m</span>
+                  <span className="text-[11px] font-medium text-emerald-300">
+                    {selectedPoi.audios?.length ? t("Audio thu âm") : selectedPoi.translations?.[0]?.narrationScript ? 'TTS' : t("Chưa có bản dịch")} · {t.language.toUpperCase()}
+                  </span>
                 </div>
                 <h3 className="line-clamp-1 text-[15px] font-bold text-white">{selectedPoi.name}</h3>
                 <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-white/55">
@@ -197,14 +212,14 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
                 className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-700 active:translate-y-0"
               >
                 <Volume2 className="h-4 w-4" aria-hidden="true" />
-                Nghe ngay
+                {t("Nghe ngay")}
               </button>
               <Link
                 href={`/poi/${selectedPoi.id}`}
                 className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white"
               >
                 <Info className="h-4 w-4" aria-hidden="true" />
-                Xem chi tiết
+                {t("Xem chi tiết")}
               </Link>
             </div>
           </div>
@@ -212,19 +227,19 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
 
         <div className="flex-1 space-y-2 overflow-y-auto p-3">
           <div className="mb-1 flex items-center justify-between px-1 text-[12px] text-white/55">
-            <span>Điểm đến ({filteredPois.length})</span>
-            <span>Bán kính 20–300m</span>
+            <span>{t("Điểm đến (")}{filteredPois.length})</span>
+            <span>{t("Bán kính 20–300m")}</span>
           </div>
 
           {filteredPois.length === 0 && (
             <div className="rounded-2xl border border-dashed border-white/15 px-4 py-8 text-center">
               <MapPin className="mx-auto h-6 w-6 text-white/25" aria-hidden="true" />
-              <p className="mt-2 text-sm font-semibold text-white/75">Không tìm thấy điểm phù hợp</p>
+              <p className="mt-2 text-sm font-semibold text-white/75">{t("Không tìm thấy điểm phù hợp")}</p>
               <button
                 onClick={() => { setSearch(''); setSelectedWard('ALL'); }}
                 className="mt-2 text-xs font-semibold text-emerald-400 underline underline-offset-2"
               >
-                Xóa bộ lọc
+                {t("Xóa bộ lọc")}
               </button>
             </div>
           )}
@@ -245,7 +260,7 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
                   onClick={() => handleSelectPoi(poi)}
                   className="flex min-w-0 flex-1 items-center gap-3 text-left"
                   aria-pressed={isSelected}
-                  aria-label={`Chọn ${poi.name}`}
+                  aria-label={t("Chọn") + ' ' + poi.name}
                 >
                   <img
                     src={poi.images?.[0]?.imageUrl || PLACEHOLDER}
@@ -259,13 +274,13 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
                   <span className="min-w-0 flex-1">
                     <span className="mb-0.5 flex items-center gap-1.5">
                       <span className="rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold text-white/60">
-                        {poi.ward?.name ?? 'Quận 4'}
+                        {poi.ward?.name ?? t("Quận 4")}
                       </span>
-                      {poi.busStop && <span className="truncate text-[11px] text-white/55">Trạm {poi.busStop.name}</span>}
+                      {poi.busStop && <span className="truncate text-[11px] text-white/55">{t("Trạm")} {poi.busStop.name}</span>}
                     </span>
                     <span className="block truncate text-[13px] font-semibold text-white">{poi.name}</span>
                     <span className="mt-0.5 block truncate text-[12px] text-white/55">
-                      {poi.busStop ? `Gần ${poi.busStop.name}` : `Bán kính phát ${poi.radiusMeters}m`}
+                      {poi.busStop ? t("Gần") + ' ' + poi.busStop.name : t("Bán kính phát") + ' ' + poi.radiusMeters + "m"}
                     </span>
                   </span>
                 </button>
@@ -274,8 +289,8 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
                   type="button"
                   onClick={() => handlePlayPoi(poi)}
                   className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-400/10 text-emerald-400 transition-colors hover:bg-emerald-600 hover:text-white"
-                  title="Nghe điểm này"
-                  aria-label={`Nghe thuyết minh ${poi.name}`}
+                  title={t("Nghe điểm này")}
+                  aria-label={t("Nghe thuyết minh") + ' ' + poi.name}
                 >
                   <Volume2 className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -289,7 +304,7 @@ function VisitorHomePageContent({ pois, wards }: VisitorCatalog) {
             href="/list"
             className="flex items-center justify-between rounded-xl px-2 py-2 text-[12px] font-semibold text-white/55 transition-colors hover:bg-white/5 hover:text-white"
           >
-            <span className="flex items-center gap-2"><Navigation className="h-3.5 w-3.5" aria-hidden="true" /> Xem danh sách đầy đủ</span>
+            <span className="flex items-center gap-2"><Navigation className="h-3.5 w-3.5" aria-hidden="true" /> {t("Xem danh sách đầy đủ")}</span>
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>

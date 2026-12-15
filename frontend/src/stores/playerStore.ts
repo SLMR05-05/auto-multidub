@@ -4,6 +4,11 @@ import { create } from 'zustand';
 import type { Poi, AudioMode } from '@/types';
 import * as offlineDb from '@/lib/offlineDb';
 import { apiUrl } from '@/services/api';
+import { getAccessToken, HISTORY_UPDATED } from '@/services/auth';
+import { useAuthStore } from '@/stores/authStore';
+import { findVoice } from '@/utils/speechVoice';
+import { useLanguageStore } from '@/stores/languageStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { splitSpeech } from '@/utils/ttsChunk';
 
 let ephemeralDeviceId = '';
@@ -88,6 +93,8 @@ export function getClientPlatform() {
 }
 
 async function reportPlayback(log: {
+  id: string;
+  token: string | null;
   poiId: number;
   triggerType: 'MANUAL' | 'GPS' | 'QR';
   audioMode: 'PRERECORDED' | 'TTS';
@@ -102,7 +109,8 @@ async function reportPlayback(log: {
     const payload = {
       logs: [
         {
-          id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+          id: log.id,
+          progress: true,
           deviceId: getDeviceId(),
           poiId: log.poiId,
           triggerType: log.triggerType,
@@ -118,14 +126,21 @@ async function reportPlayback(log: {
         },
       ],
     };
-    await fetch(apiUrl('/api/v1/app/playback-logs'), {
+    const response = await fetch(apiUrl('/api/v1/app/playback-logs'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(log.token ? { Authorization: 'Bearer ' + log.token } : {}),
+      },
       body: JSON.stringify(payload),
       keepalive: true,
     });
+    if (!response.ok) return false;
+    const result = await response.json();
+    if (result.accepted && log.token) window.dispatchEvent(new Event(HISTORY_UPDATED));
+    return result.accepted > 0 || result.duplicates > 0;
   } catch {
-    // Fail silently so telemetry never interferes with player UI
+    return false;
   }
 }
 
@@ -170,6 +185,7 @@ interface PlayerState {
   cooldowns: Record<number, number>;
 
   playPoi: (poi: Poi, manual?: boolean, trigger?: 'MANUAL' | 'GPS' | 'QR', qrCode?: string) => void;
+  preparePoi: (poi: Poi) => void;
   pause: () => void;
   resume: () => void;
   stop: () => void;
@@ -184,6 +200,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
   let speechPoi: Poi | null = null;
   let speechPaused = false;
   let generation = 0;
+  let playRequest = 0;
   const audioQueue: { poi: Poi; priority: number; enqueuedAt: number }[] = [];
 
   let activeSession: {
@@ -192,28 +209,73 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     mode: 'PRERECORDED' | 'TTS';
     start: Date;
     qrCode?: string;
-    reported: boolean;
+    id: string;
+    userId?: number;
+    lastSent: number;
+    finished: boolean;
+    elapsedMs: number;
+    playingSince: number | null;
   } | null = null;
 
-  function flushPlayback(completed = false) {
-    if (!activeSession || activeSession.reported) return;
+  let progressTimer: ReturnType<typeof setInterval> | undefined;
+  let speechTimer: ReturnType<typeof setInterval> | undefined;
+  let updateSpeechProgress: (() => void) | undefined;
+
+  function elapsedSeconds(session: NonNullable<typeof activeSession>) {
+    const running = session.playingSince === null ? 0 : performance.now() - session.playingSince;
+    return (session.elapsedMs + running) / 1000;
+  }
+
+  function trackProgress() {
+    if (!activeSession || activeSession.playingSince !== null || activeSession.finished) return;
+    activeSession.playingSince = performance.now();
+    if (updateSpeechProgress) speechTimer = setInterval(() => updateSpeechProgress?.(), 200);
+    progressTimer = setInterval(() => flushPlayback(false, true), 2000);
+  }
+
+  function pauseProgress() {
+    clearInterval(progressTimer);
+    clearInterval(speechTimer);
+    if (activeSession && activeSession.playingSince !== null) {
+      activeSession.elapsedMs += performance.now() - activeSession.playingSince;
+      activeSession.playingSince = null;
+    }
+  }
+
+  function flushPlayback(completed = false, periodic = false) {
+    if (completed) pauseProgress();
     const session = activeSession;
-    session.reported = true;
-    const listened = Math.round(audio ? audio.currentTime : get().currentTime);
-    if (listened < 2 && !completed) return;
+    if (!session || session.finished) return;
+    const listened = Math.round(audio ? audio.currentTime : elapsedSeconds(session));
+    if (!completed && (listened < 2 || listened <= session.lastSent)) return;
+    if (periodic && session.lastSent && listened < session.lastSent + 10) return;
+    // Never transfer an in-flight listen to someone else on this browser.
+    if (session.userId !== useAuthStore.getState().user?.userId) return;
+    const token = session.userId ? getAccessToken() : null;
+    if (session.userId && !token) return;
+    session.lastSent = listened;
+    session.finished = completed;
 
     const translation = session.poi.translations?.[0];
-    const lang = translation?.languageCode ?? 'vi';
+    const lang = session.mode === 'PRERECORDED'
+      ? session.poi.audios?.[0]?.languageCode : translation?.languageCode;
 
     void reportPlayback({
+      id: session.id,
+      token,
       poiId: session.poi.id,
       triggerType: session.trigger,
       audioMode: session.mode,
-      languageCode: lang,
+      languageCode: lang ?? 'vi',
       qrCode: session.qrCode,
       startTime: session.start,
       listenedSeconds: completed && Number.isFinite(audio?.duration) ? Math.round(audio!.duration) : listened,
       completed,
+    }).then(saved => {
+      if (!saved && session.lastSent === listened) {
+        session.lastSent = 0;
+        session.finished = false;
+      }
     });
   }
 
@@ -237,8 +299,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
   }
 
   function release() {
+    pauseProgress();
     flushPlayback(false);
     activeSession = null;
+    updateSpeechProgress = undefined;
     generation += 1;
     speechPoi = null;
     speechPaused = false;
@@ -246,6 +310,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       const previous = audio;
       audio = null;
       previous.pause();
+      if (previous.src.startsWith('blob:')) URL.revokeObjectURL(previous.src);
       previous.removeAttribute('src');
       previous.load();
     }
@@ -256,6 +321,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
   }
 
   function markStarted(poi: Poi) {
+    trackProgress();
     set((state) => {
       const cooldowns = { ...state.cooldowns, [poi.id]: Date.now() };
       try { localStorage.setItem('seminar.cooldowns', JSON.stringify(cooldowns)); } catch { /* ignore */ }
@@ -263,11 +329,26 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     });
   }
 
-  function startSpeech(poi: Poi) {
-    const translation = poi.translations?.[0];
+  async function startSpeech(poi: Poi) {
+    const { currentLang, languages } = useLanguageStore.getState();
+    const translation = poi.translations?.find(item => item.languageCode === currentLang);
+    set({ audioMode: 'TTS', isPlaying: false, currentTime: 0, duration: 0, progress: 0 });
+    if (!translation) {
+      set({ error: 'Chưa có bản thuyết minh cho ngôn ngữ này.' });
+      return;
+    }
     const text = translation?.narrationScript.trim();
     if (!text || !('speechSynthesis' in window)) {
-      set({ isPlaying: false, error: 'Điểm này chưa có nội dung âm thanh khả dụng.' });
+      set({ isPlaying: false, error: !text ? 'Điểm này chưa có nội dung âm thanh khả dụng.'
+        : 'Thiết bị chưa có giọng đọc cho ngôn ngữ này. Hãy cài thêm giọng đọc hoặc chọn ngôn ngữ khác.' });
+      return;
+    }
+    const session = activeSession;
+    const locale = languages.find(l => l.code === currentLang)?.localeTts || currentLang;
+    const selectedVoice = await findVoice(locale).catch(() => undefined);
+    if (!session || session !== activeSession || currentLang !== useLanguageStore.getState().currentLang) return;
+    if (!selectedVoice) {
+      set({ error: 'Thiết bị chưa có giọng đọc cho ngôn ngữ này. Hãy cài thêm giọng đọc hoặc chọn ngôn ngữ khác.' });
       return;
     }
     const chunks = splitSpeech(text);
@@ -277,40 +358,67 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
 
     speechPoi = poi;
     speechPaused = false;
-    set({ audioMode: 'TTS', currentTime: 0, duration: 0, progress: 0 });
 
     const speakNext = () => {
       if (speechPoi !== poi) return;
       if (index >= chunks.length) {
         speech = null;
         speechPoi = null;
+        updateSpeechProgress = undefined;
         flushPlayback(true);
         setMediaPlaybackState('paused');
-        set({ isPlaying: false, progress: 100 });
+        set({ isPlaying: false, progress: 100, currentTime: elapsedSeconds(session) });
         return;
       }
       const chunk = chunks[index++];
       const voice = new SpeechSynthesisUtterance(chunk);
-      voice.lang = translation?.languageCode ?? 'vi';
-      voice.rate = get().playbackRate;
+      voice.lang = selectedVoice.lang;
+      voice.voice = selectedVoice;
+      voice.rate = get().playbackRate * useSettingsStore.getState().ttsSpeed;
       speech = voice;
+      // Some voices never send word boundaries. Estimate only the visual
+      // progress between events, reserving 100% for the final onend.
+      const charsPerSecond = (/^(zh|ja)/i.test(locale) ? 4.5 : 13) * voice.rate;
+      let anchorTime = elapsedSeconds(session);
+      let anchorIndex = 0;
+      const tick = () => {
+        if (speech !== voice || speechPaused || session.playingSince === null) return;
+        const seconds = elapsedSeconds(session);
+        const offset = anchorIndex + Math.max(0, seconds - anchorTime) * charsPerSecond;
+        const ratio = (spokenChars + Math.min(chunk.length * 0.98, offset)) / totalChars;
+        set({ currentTime: seconds, progress: Math.max(get().progress, Math.min(99, ratio * 100)) });
+      };
+      updateSpeechProgress = tick;
       voice.onstart = () => {
-        if (speech !== voice) return;
+        if (speech !== voice || speechPaused) return;
+        anchorTime = elapsedSeconds(session);
         markStarted(poi);
         setMediaPlaybackState('playing');
+      };
+      voice.onboundary = (event) => {
+        if (speech !== voice || speechPaused || event.charIndex < anchorIndex || event.charIndex >= chunk.length) return;
+        anchorTime = elapsedSeconds(session);
+        anchorIndex = event.charIndex;
+        tick();
       };
       voice.onend = () => {
         if (speech !== voice) return;
         spokenChars += chunk.length;
-        set({ progress: Math.min(99, Math.round(100 * spokenChars / totalChars)) });
+        set({ progress: Math.min(99, 100 * spokenChars / totalChars) });
         speakNext();
       };
       voice.onerror = (event) => {
         if (speech !== voice) return;
         const reason = (event as SpeechSynthesisErrorEvent).error;
-        if (reason === 'interrupted' || reason === 'canceled') return;
+        pauseProgress();
+        flushPlayback();
+        updateSpeechProgress = undefined;
         speech = null;
         speechPoi = null;
+        if (reason === 'interrupted' || reason === 'canceled') {
+          set({ isPlaying: false });
+          return;
+        }
         set({ isPlaying: false, error: 'Trình duyệt không thể đọc bài thuyết minh.' });
       };
       window.speechSynthesis.speak(voice);
@@ -338,6 +446,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       return lastPlayed != null && Date.now() - lastPlayed < minutes * 60 * 1000;
     },
 
+    preparePoi: (poi) => {
+      get().stop();
+      const source = poi.audios?.[0];
+      set({ currentPoi: poi, audioMode: source ? 'PRERECORDED' : 'TTS', duration: source?.durationSeconds ?? 0 });
+      setMediaMetadata(poi);
+    },
+
     playPoi: async (poi, manual = false, trigger, qrCode) => {
       const triggerType: 'MANUAL' | 'GPS' | 'QR' = trigger ?? (manual ? 'MANUAL' : 'GPS');
       // GPS auto-play respects cooldown before any queue work.
@@ -355,9 +470,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       if (triggerType !== 'GPS') audioQueue.length = 0;
 
       // Offline media resolution: prefer cached blob when offline
-      const source0 = poi.audios?.[0];
+      const request = ++playRequest;
+      const language = useLanguageStore.getState().currentLang;
+      const source0 = poi.audios?.find(a => a.languageCode === language);
       let resolvedAudioUrl = source0?.audioUrl;
-      if (source0?.audioUrl && typeof caches !== 'undefined') {
+      if (source0?.audioUrl && !navigator.onLine && typeof caches !== 'undefined') {
         try {
           const basename = source0.audioUrl.split('/').pop();
           if (basename) {
@@ -365,7 +482,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
             for (const name of cacheNames) {
               const cache = await caches.open(name);
               const requests = await cache.keys();
-              const match = requests.find((r) => r.url.endsWith('/' + basename) || r.url.endsWith(basename));
+              const match = requests.find((r) => r.url === source0.audioUrl);
               if (match) {
                 const resp = await cache.match(match);
                 if (resp) {
@@ -382,6 +499,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
             if (resolvedAudioUrl === source0.audioUrl) {
               const keys = await offlineDb.getAllPackages().catch(() => []);
               for (const pkg of keys) {
+                if (pkg.languageCode !== language) continue;
                 const blob = await offlineDb.getFile(pkg.id, basename).catch(() => null);
                 if (blob && blob.size > 0) { resolvedAudioUrl = URL.createObjectURL(blob); break; }
               }
@@ -390,17 +508,26 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         } catch { /* ignore */ }
       }
 
+      if (request !== playRequest || language !== useLanguageStore.getState().currentLang) {
+        if (resolvedAudioUrl?.startsWith('blob:')) URL.revokeObjectURL(resolvedAudioUrl);
+        return;
+      }
       release();
-      const source = poi.audios?.[0];
+      const source = source0;
       const mode: 'PRERECORDED' | 'TTS' = source ? 'PRERECORDED' : 'TTS';
 
       activeSession = {
+        id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+        userId: useAuthStore.getState().user?.userId,
         poi,
         trigger: triggerType,
         mode,
         start: new Date(),
         qrCode,
-        reported: false,
+        lastSent: 0,
+        finished: false,
+        elapsedMs: 0,
+        playingSince: null,
       };
 
       set({
@@ -434,6 +561,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       // OS interruption (call, headset unplug, audio-focus loss) pauses the element.
       player.addEventListener('pause', () => {
         if (audio !== player || player.ended) return;
+        pauseProgress();
+        flushPlayback();
         set({ isPlaying: false });
         setMediaPlaybackState('paused');
       });
@@ -441,7 +570,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         if (audio === player) {
           flushPlayback(true);
           setMediaPlaybackState('paused');
-          set({ isPlaying: false });
+          set({ isPlaying: false, progress: 100, currentTime: player.currentTime });
           // process queued GPS items (TTL 60s)
           const now = Date.now();
           while (audioQueue.length > 0 && now - audioQueue[0].enqueuedAt > 60000) audioQueue.shift();
@@ -451,18 +580,21 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
           }
         }
       });
-      player.addEventListener('error', () => {
-        if (audio !== player) return;
+      function fallbackToSpeech() {
+        if (audio !== player || !activeSession) return;
+        const session = activeSession;
         release();
+        activeSession = { ...session, mode: 'TTS', id: session.id + '-tts', start: new Date(),
+          lastSent: 0, elapsedMs: 0, playingSince: null, finished: false };
         startSpeech(poi);
-      });
+      }
+      player.addEventListener('error', fallbackToSpeech);
       void player.play().catch((failure: unknown) => {
         if (generation !== current || audio !== player) return;
         if (failure instanceof DOMException && failure.name === 'NotAllowedError') {
           set({ isPlaying: false, error: 'Bấm Phát để cho phép trình duyệt mở âm thanh.' });
         } else if (player.error) {
-          release();
-          startSpeech(poi);
+          fallbackToSpeech();
         } else {
           set({ isPlaying: false, error: 'Không phát được âm thanh. Vui lòng thử lại.' });
         }
@@ -472,6 +604,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     pause: () => {
       audio?.pause();
       if (speech) {
+        updateSpeechProgress?.();
+        pauseProgress();
+        flushPlayback();
         speechPaused = true;
         window.speechSynthesis.pause();
       }
@@ -479,6 +614,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       set({ isPlaying: false });
     },
     resume: () => {
+      const { currentPoi, progress } = get();
+      if (currentPoi && progress >= 100) {
+        get().playPoi(currentPoi, true);
+        return;
+      }
       speechPaused = false;
       const player = audio;
       if (player) {
@@ -487,6 +627,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         });
       } else if (speech) {
         window.speechSynthesis.resume();
+        trackProgress();
         setMediaPlaybackState('playing');
         set({ isPlaying: true });
       } else {
@@ -495,6 +636,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       }
     },
     stop: () => {
+      ++playRequest;
+      audioQueue.length = 0;
       release();
       setMediaPlaybackState('none');
       set({ isPlaying: false, currentPoi: null, currentTime: 0, duration: 0, progress: 0, error: null });

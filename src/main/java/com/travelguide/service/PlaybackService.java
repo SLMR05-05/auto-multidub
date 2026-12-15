@@ -53,7 +53,7 @@ public class PlaybackService {
      * Live players reuse the UUID and send cumulative progress. Older clients remain insert-only.
      */
     @Transactional
-    public PlaybackBatchResponse ingest(PlaybackBatchRequest request) {
+    public PlaybackBatchResponse ingest(PlaybackBatchRequest request, Long userId) {
         int accepted = 0;
         int duplicates = 0;
         int rejected = 0;
@@ -111,7 +111,8 @@ public class PlaybackService {
                 if (existing) {
                     // Late requests must never shorten a listen or change the identity of a play.
                     PlaybackLog previous = logs.lockById(item.id()).orElse(null);
-                    if (previous == null || !previous.getDeviceId().equals(item.deviceId())
+                    if (previous == null || !Objects.equals(previous.getUserId(), userId)
+                            || !previous.getDeviceId().equals(item.deviceId())
                             || !previous.getPoiId().equals(item.poiId())
                             || previous.getTriggerType() != item.triggerType()
                             || previous.getAudioMode() != item.audioMode()
@@ -135,7 +136,7 @@ public class PlaybackService {
                 PlaybackLog log = new PlaybackLog();
                 log.setId(item.id());
                 log.setDeviceId(item.deviceId());
-                devices.findDevice(item.deviceId()).ifPresent(d -> log.setUserId(d.getUserId()));
+                log.setUserId(userId);
                 log.setPoiId(item.poiId());
                 log.setTriggerType(item.triggerType());
                 log.setAudioMode(item.audioMode());

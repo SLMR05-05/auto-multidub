@@ -1,10 +1,12 @@
 'use client';
 
+import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
 import { useEffect } from 'react';
 import { CheckCircle2, Download, Loader2, PackageOpen, Trash2, HardDriveDownload } from 'lucide-react';
 import { useOfflineStore } from '@/stores/offlineStore';
 
 export default function OfflineCenterPage() {
+  const t = useVisitorTranslation();
   const { packages, downloaded, downloading, loading, load, download, remove } = useOfflineStore();
 
   useEffect(() => { void load(); }, [load]);
@@ -15,19 +17,19 @@ export default function OfflineCenterPage() {
         <header className="rise-in mb-6">
           <p className="eyebrow">
             <HardDriveDownload className="h-3.5 w-3.5" aria-hidden="true" />
-            Dùng khi không có mạng
+            {t("Dùng khi không có mạng")}
           </p>
           <h1 className="mt-2 font-display text-[2rem] font-semibold leading-tight tracking-tight text-slate-900 md:text-[2.6rem]">
-            Trung tâm tải offline
+            {t("Trung tâm tải offline")}
           </h1>
           <p className="page-lede mt-2 max-w-xl">
-            Tải sẵn dữ liệu thuyết minh để nghe khi mất mạng hoặc đang roaming.
+            {t("Tải sẵn dữ liệu thuyết minh để nghe khi mất mạng hoặc đang roaming.")}
           </p>
         </header>
 
         {loading && (
           <p className="mb-4 flex items-center gap-2 text-sm text-slate-500" role="status">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Đang tải danh sách gói…
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {t("Đang tải danh sách gói…")}
           </p>
         )}
 
@@ -46,12 +48,12 @@ export default function OfflineCenterPage() {
                       </span>
                       {isDownloaded && (
                         <span className="flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> Đã tải
+                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> {t("Đã tải")}
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-slate-500">
-                      {pkg.poiCount} POI · {(pkg.sizeBytes / 1048576).toFixed(1)} MB · phiên bản dữ liệu {pkg.dataVersion}
+                      {pkg.poiCount} POI · {(pkg.sizeBytes / 1048576).toFixed(1)} {t("MB · phiên bản dữ liệu")} {pkg.dataVersion}
                     </p>
                     {pkg.checksumSha256 && (
                       <p className="font-mono text-[11px] text-slate-500">SHA-256 {pkg.checksumSha256.slice(0, 12)}…</p>
@@ -65,7 +67,7 @@ export default function OfflineCenterPage() {
                         onClick={() => void remove(pkg.id)}
                         className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50"
                       >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Xóa
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> {t("Xóa")}
                       </button>
                     ) : (
                       <button
@@ -79,7 +81,7 @@ export default function OfflineCenterPage() {
                         ) : (
                           <Download className="h-3.5 w-3.5" aria-hidden="true" />
                         )}
-                        {progress !== undefined ? `Đang tải ${progress}%` : 'Tải gói'}
+                        {progress !== undefined ? t("Đang tải {0}%", progress) : t("Tải gói")}
                       </button>
                     )}
                   </div>
@@ -89,7 +91,7 @@ export default function OfflineCenterPage() {
                   <div
                     className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
                     role="progressbar"
-                    aria-label={`Tiến độ tải ${pkg.name}`}
+                    aria-label={t("Tiến độ tải") + ' ' + pkg.name}
                     aria-valuenow={progress}
                     aria-valuemin={0}
                     aria-valuemax={100}
@@ -99,7 +101,7 @@ export default function OfflineCenterPage() {
                 )}
                 {isDownloaded && (
                   <p className="mt-2 text-xs text-emerald-700">
-                    Đã tải · {new Date(downloaded[pkg.id].downloadedAt).toLocaleString('vi-VN')}
+                    {t("Đã tải ·")} {new Date(downloaded[pkg.id].downloadedAt).toLocaleString('vi-VN')}
                   </p>
                 )}
               </li>
@@ -112,8 +114,8 @@ export default function OfflineCenterPage() {
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-500">
               <PackageOpen className="h-7 w-7" aria-hidden="true" />
             </span>
-            <h2 className="mt-4 text-lg font-bold text-slate-900">Chưa có gói offline nào</h2>
-            <p className="mt-1 text-sm text-slate-500">Gói sẽ xuất hiện sau khi quản trị viên xuất bản dữ liệu.</p>
+            <h2 className="mt-4 text-lg font-bold text-slate-900">{t("Chưa có gói offline nào")}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t("Gói sẽ xuất hiện sau khi quản trị viên xuất bản dữ liệu.")}</p>
           </div>
         )}
       </div>

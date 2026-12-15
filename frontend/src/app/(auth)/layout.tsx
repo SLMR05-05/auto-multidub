@@ -1,8 +1,17 @@
+'use client';
+
+import { useVisitorTranslation, useVisitorDocumentLanguage } from '@/hooks/useVisitorTranslation';
+import { useLanguageStore } from '@/stores/languageStore';
+import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Compass, MapPin, QrCode, Volume2 } from 'lucide-react';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
+  const t = useVisitorTranslation();
+  useVisitorDocumentLanguage();
+  const loadLanguages = useLanguageStore(state => state.loadLanguages);
+  useEffect(() => { void loadLanguages(); }, [loadLanguages]);
   return (
     <div className="relative min-h-[100dvh] overflow-hidden">
       <div className="mx-auto grid min-h-[100dvh] max-w-6xl items-center gap-8 px-4 py-8 lg:grid-cols-2 lg:gap-16 lg:px-8">
@@ -16,24 +25,24 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             </span>
             <span>
               <span className="block text-lg font-extrabold tracking-tight">Auto-Narration</span>
-              <span className="block text-[12px] text-white/55">Quận 4 · TP. Hồ Chí Minh</span>
+              <span className="block text-[12px] text-white/55">{t("Quận 4 · TP. Hồ Chí Minh")}</span>
             </span>
           </Link>
 
           <div className="relative mt-20 max-w-sm">
-            <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-emerald-300">Cẩm nang số</p>
+            <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-emerald-300">{t("Cẩm nang số")}</p>
             <p className="mt-3 font-display text-[2.75rem] font-semibold leading-[1.08]">
-              Mỗi con phố Quận 4, một câu chuyện.
+              {t("Mỗi con phố Quận 4, một câu chuyện.")}
             </p>
             <p className="mt-4 text-sm leading-relaxed text-white/60">
-              Thuyết minh tự động theo GPS, mã QR và trợ lý Voice AI đa ngôn ngữ. Không cần tài khoản để bắt đầu.
+              {t("Thuyết minh tự động theo GPS, mã QR và trợ lý Voice AI đa ngôn ngữ. Không cần tài khoản để bắt đầu.")}
             </p>
           </div>
 
           <ul className="relative mt-12 space-y-3 text-sm text-white/70">
-            <li className="flex items-center gap-3"><MapPin className="h-4 w-4 text-emerald-300" aria-hidden="true" /> Bản đồ 3 phường Khánh Hội, Vĩnh Hội, Xóm Chiếu</li>
-            <li className="flex items-center gap-3"><Volume2 className="h-4 w-4 text-emerald-300" aria-hidden="true" /> Nghe thuyết minh rảnh tay khi đi bộ</li>
-            <li className="flex items-center gap-3"><QrCode className="h-4 w-4 text-emerald-300" aria-hidden="true" /> Quét QR tại điểm để nghe ngay</li>
+            <li className="flex items-center gap-3"><MapPin className="h-4 w-4 text-emerald-300" aria-hidden="true" /> {t("Bản đồ 3 phường Khánh Hội, Vĩnh Hội, Xóm Chiếu")}</li>
+            <li className="flex items-center gap-3"><Volume2 className="h-4 w-4 text-emerald-300" aria-hidden="true" /> {t("Nghe thuyết minh rảnh tay khi đi bộ")}</li>
+            <li className="flex items-center gap-3"><QrCode className="h-4 w-4 text-emerald-300" aria-hidden="true" /> {t("Quét QR tại điểm để nghe ngay")}</li>
           </ul>
         </section>
 
@@ -44,7 +53,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             </span>
             <span>
               <span className="block text-lg font-extrabold tracking-tight text-slate-900">Auto-Narration</span>
-              <span className="block text-[12px] text-slate-500">Quận 4 · TP. Hồ Chí Minh</span>
+              <span className="block text-[12px] text-slate-500">{t("Quận 4 · TP. Hồ Chí Minh")}</span>
             </span>
           </div>
 
@@ -54,7 +63,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             href="/"
             className="mt-5 flex items-center justify-center gap-1.5 text-sm font-semibold text-slate-500 transition-colors hover:text-emerald-800"
           >
-            Tiếp tục không cần đăng nhập
+            {t("Tiếp tục không cần đăng nhập")}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </main>

@@ -1,5 +1,7 @@
 'use client';
 
+import { visitorTranslator, type VisitorMessage } from '@/i18n/visitor';
+import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
 import { useEffect, useRef, useState } from 'react';
 import { useAssistantStore } from '@/stores/assistantStore';
 import { useLanguageStore } from '@/stores/languageStore';
@@ -21,12 +23,15 @@ import {
 } from 'lucide-react';
 
 export default function AssistantPage() {
+  const t = useVisitorTranslation();
   const [activeTab, setActiveTab] = useState<'CHAT' | 'TRANSLATE'>('CHAT');
   const [inputText, setInputText] = useState('');
   const [translateSource, setTranslateSource] = useState('vi');
   const [translateTarget, setTranslateTarget] = useState('en');
-  const [sourceText, setSourceText] = useState('');
-  const [translatedResult, setTranslatedResult] = useState('');
+  const [sample, setSample] = useState<VisitorMessage | null>(null);
+  const source = visitorTranslator(translateSource);
+  const sourceText = sample ? source(sample) : '';
+  const translatedResult = sample ? visitorTranslator(translateTarget)(sample) : '';
   const [sttError, setSttError] = useState('');
 
   const {
@@ -55,14 +60,14 @@ export default function AssistantPage() {
 
   const handleSendText = () => {
     if (!inputText.trim()) return;
-    sendMessage(inputText);
+    sendMessage(inputText, undefined, currentLang);
     setInputText('');
   };
 
   const toggleMic = () => {
     if (speech.listening) {
       speech.stop();
-      if (speech.transcript) sendMessage(speech.transcript);
+      if (speech.transcript) sendMessage(speech.transcript, undefined, currentLang);
     } else {
       speech.start();
     }
@@ -72,33 +77,25 @@ export default function AssistantPage() {
     if (speech.transcript) setInputText(speech.transcript);
   }, [speech.transcript]);
 
-  const handleSimulateTranslate = (text: string) => {
-    setSourceText(text);
-    if (text.includes('xin chào') || text.includes('hello')) {
-      setTranslatedResult('Hello! Welcome to District 4, Ho Chi Minh City.');
-    } else if (text.includes('bao nhiêu tiền') || text.includes('how much')) {
-      setTranslatedResult('How much does this dish cost?');
-    } else if (text.includes('đường nào') || text.includes('way')) {
-      setTranslatedResult('Which way to Nha Rong Port?');
-    } else {
-      setTranslatedResult(`[Dịch sang ${translateTarget}]: ${text}`);
-    }
-  };
+  useEffect(() => {
+    setTranslateSource(currentLang);
+    setTranslateTarget(currentLang === 'vi' ? 'en' : 'vi');
+  }, [currentLang]);
 
   const topicPrompts = [
-    { title: 'Lịch sử Bến Nhà Rồng', prompt: 'Kể cho tôi nghe về lịch sử Bến Nhà Rồng và Bác Hồ ra đi tìm đường cứu nước' },
-    { title: 'Ẩm thực Chợ Xóm Chiếu', prompt: 'Chợ Xóm Chiếu có những quán ốc và món ăn vặt nào ngon nổi tiếng?' },
-    { title: 'Tuyến xe buýt Quận 4', prompt: 'Những tuyến xe buýt nào kết nối qua các di tích tại Quận 4?' },
-    { title: 'Điểm tham quan gần đây', prompt: 'Quanh vị trí của tôi có điểm tham quan nào trong bán kính 500m?' },
+    { title: t("Lịch sử Bến Nhà Rồng"), prompt: t("Kể cho tôi nghe về lịch sử Bến Nhà Rồng và Bác Hồ ra đi tìm đường cứu nước") },
+    { title: t("Ẩm thực Chợ Xóm Chiếu"), prompt: t("Chợ Xóm Chiếu có những quán ốc và món ăn vặt nào ngon nổi tiếng?") },
+    { title: t("Tuyến xe buýt Quận 4"), prompt: t("Những tuyến xe buýt nào kết nối qua các di tích tại Quận 4?") },
+    { title: t("Điểm tham quan gần đây"), prompt: t("Quanh vị trí của tôi có điểm tham quan nào trong bán kính 500m?") },
   ];
 
-  const quickPhrases = [
-    'Xin chào, món này bao nhiêu tiền một phần?',
-    'Làm ơn cho tôi hỏi đường đi Bến Nhà Rồng?',
-    'Xe buýt mấy giờ có chuyến kế tiếp?',
-    'Chùa Vĩnh Hội mở cửa đến mấy giờ?',
-    'Cho tôi xin hóa đơn thanh toán.',
-    'Quanh đây có nhà vệ sinh công cộng không?',
+  const quickPhrases: VisitorMessage[] = [
+    "Xin chào, món này bao nhiêu tiền một phần?",
+    "Làm ơn cho tôi hỏi đường đi Bến Nhà Rồng?",
+    "Xe buýt mấy giờ có chuyến kế tiếp?",
+    "Chùa Vĩnh Hội mở cửa đến mấy giờ?",
+    "Cho tôi xin hóa đơn thanh toán.",
+    "Quanh đây có nhà vệ sinh công cộng không?",
   ];
 
   return (
@@ -108,18 +105,18 @@ export default function AssistantPage() {
           <div className="max-w-2xl">
             <p className="eyebrow">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              Hướng dẫn viên AI · Quận 4
+              {t("Hướng dẫn viên AI · Quận 4")}
             </p>
             <h1 className="mt-2 font-display text-[2rem] font-semibold leading-[1.1] tracking-tight text-slate-900 md:text-[2.5rem]">
-              Trợ lý Voice AI
+              {t("Trợ lý Voice AI")}
             </h1>
             <p className="page-lede mt-2 max-w-xl">
-              Hỏi về lịch sử, văn hóa, ẩm thực hoặc đường đi. Trợ lý trả lời bằng giọng nói và văn bản — không cần tài khoản.
+              {t("Hỏi về lịch sử, văn hóa, ẩm thực hoặc đường đi. Trợ lý trả lời bằng giọng nói và văn bản — không cần tài khoản.")}
             </p>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Chế độ trợ lý">
+            <div className="flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label={t("Chế độ trợ lý")}>
               <button
                 type="button"
                 role="tab"
@@ -130,7 +127,7 @@ export default function AssistantPage() {
                 }`}
               >
                 <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                Hỏi đáp
+                {t("Hỏi đáp")}
               </button>
               <button
                 type="button"
@@ -142,7 +139,7 @@ export default function AssistantPage() {
                 }`}
               >
                 <Languages className="h-3.5 w-3.5" aria-hidden="true" />
-                Phiên dịch
+                {t("Phiên dịch")}
               </button>
             </div>
 
@@ -150,9 +147,9 @@ export default function AssistantPage() {
               <button
                 type="button"
                 onClick={clearConversation}
-                aria-label="Xóa cuộc trò chuyện"
+                aria-label={t("Xóa cuộc trò chuyện")}
                 className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-                title="Xóa cuộc trò chuyện"
+                title={t("Xóa cuộc trò chuyện")}
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -169,26 +166,26 @@ export default function AssistantPage() {
                     <Bot className="h-6 w-6" aria-hidden="true" />
                   </span>
                   <div>
-                    <h2 className="text-sm font-bold text-white">Hướng dẫn viên AI Quận 4</h2>
+                    <h2 className="text-sm font-bold text-white">{t("Hướng dẫn viên AI Quận 4")}</h2>
                     <p className="flex items-center gap-1 text-[12px] text-emerald-300">
                       <span className={`h-2 w-2 rounded-full bg-emerald-400 ${isThinking ? 'animate-pulse' : ''}`} />
-                      Trợ lý giọng nói trực tuyến
+                      {t("Trợ lý giọng nói trực tuyến")}
                     </p>
                   </div>
                 </div>
                 <p className="mt-3 text-xs leading-relaxed text-white/60">
-                  Được huấn luyện với dữ liệu lịch sử, văn hóa, ẩm thực và lộ trình xe buýt của ba phường Khánh Hội, Vĩnh Hội, Xóm Chiếu.
+                  {t("Được huấn luyện với dữ liệu lịch sử, văn hóa, ẩm thực và lộ trình xe buýt của ba phường Khánh Hội, Vĩnh Hội, Xóm Chiếu.")}
                 </p>
               </div>
 
               <div className="surface-card p-5">
-                <h2 className="section-kicker">Chủ đề thường hỏi</h2>
+                <h2 className="section-kicker">{t("Chủ đề thường hỏi")}</h2>
                 <div className="mt-3 space-y-1.5">
                   {topicPrompts.map((topic) => (
                     <button
                       key={topic.title}
                       type="button"
-                      onClick={() => sendMessage(topic.prompt)}
+                      onClick={() => sendMessage(topic.prompt, undefined, currentLang)}
                       className="group flex w-full items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-900"
                     >
                       <span className="truncate">{topic.title}</span>
@@ -199,25 +196,25 @@ export default function AssistantPage() {
               </div>
 
               <p className="px-1 text-[12px] leading-relaxed text-slate-500">
-                Trợ lý có thể mắc lỗi. Hãy kiểm tra thông tin quan trọng trước khi sử dụng.
+                {t("Trợ lý có thể mắc lỗi. Hãy kiểm tra thông tin quan trọng trước khi sử dụng.")}
               </p>
             </aside>
 
-            <section className="surface-card flex h-[52dvh] min-h-[360px] flex-col p-3 sm:p-5 md:col-span-8 md:h-[640px]" aria-label="Cuộc trò chuyện với trợ lý">
+            <section className="surface-card flex h-[52dvh] min-h-[360px] flex-col p-3 sm:p-5 md:col-span-8 md:h-[640px]" aria-label={t("Cuộc trò chuyện với trợ lý")}>
               <div ref={messagesContainerRef} className="flex-1 space-y-4 overflow-y-auto pr-1 scrollbar-thin" aria-live="polite">
                 {messages.length === 0 && (
                   <div className="flex h-full flex-col items-center justify-center px-6 text-center">
                     <span className="grid h-16 w-16 place-items-center rounded-2xl bg-emerald-50 text-emerald-700">
                       <Sparkles className="h-7 w-7" aria-hidden="true" />
                     </span>
-                    <h2 className="mt-4 font-display text-xl font-semibold text-slate-900">Bạn muốn khám phá điều gì?</h2>
-                    <p className="mt-1 max-w-sm text-sm text-slate-500">Hỏi về một địa danh, món ăn hoặc tuyến xe buýt quanh Quận 4.</p>
+                    <h2 className="mt-4 font-display text-xl font-semibold text-slate-900">{t("Bạn muốn khám phá điều gì?")}</h2>
+                    <p className="mt-1 max-w-sm text-sm text-slate-500">{t("Hỏi về một địa danh, món ăn hoặc tuyến xe buýt quanh Quận 4.")}</p>
                     <div className="mt-4 flex flex-wrap justify-center gap-2 md:hidden">
                       {topicPrompts.slice(0, 3).map((topic) => (
                         <button
                           key={topic.title}
                           type="button"
-                          onClick={() => sendMessage(topic.prompt)}
+                          onClick={() => sendMessage(topic.prompt, undefined, currentLang)}
                           className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[12px] font-semibold text-slate-600"
                         >
                           {topic.title}
@@ -244,11 +241,11 @@ export default function AssistantPage() {
                             : 'rounded-tr-md bg-emerald-700 text-white'
                         }`}
                       >
-                        <p>{msg.content}</p>
+                        <p>{isAi ? t.known(msg.content) : msg.content}</p>
                         {isAi && (
                           <div className="mt-2 flex items-center gap-1.5 border-t border-slate-200 pt-2 text-[11px] font-medium text-emerald-700">
                             <Volume2 className={`h-3.5 w-3.5 ${isSpeaking ? 'animate-pulse' : ''}`} aria-hidden="true" />
-                            Đã phát âm thanh
+                            {t("Đã phát âm thanh")}
                           </div>
                         )}
                       </div>
@@ -267,7 +264,7 @@ export default function AssistantPage() {
                     <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50">
                       <Sparkles className="h-4 w-4 animate-pulse text-emerald-700" aria-hidden="true" />
                     </span>
-                    <span className="animate-pulse">Trợ lý đang tìm câu trả lời…</span>
+                    <span className="animate-pulse">{t("Trợ lý đang tìm câu trả lời…")}</span>
                   </div>
                 )}
               </div>
@@ -283,7 +280,7 @@ export default function AssistantPage() {
                       <span className="h-5 w-1 animate-bounce rounded-full bg-clay-400 delay-200" />
                     </>
                   ) : (
-                    <span className="text-[12px] font-medium text-slate-500">Chạm micro để nói trực tiếp với AI</span>
+                    <span className="text-[12px] font-medium text-slate-500">{t("Chạm micro để nói trực tiếp với AI")}</span>
                   )}
                 </div>
 
@@ -291,7 +288,7 @@ export default function AssistantPage() {
                   <button
                     type="button"
                     onClick={toggleMic}
-                    aria-label={isListening ? 'Dừng ghi âm' : 'Bắt đầu nói với trợ lý'}
+                    aria-label={isListening ? t("Dừng ghi âm") : t("Bắt đầu nói với trợ lý")}
                     className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-full text-white shadow-sm transition ${
                       isListening ? 'scale-105 bg-rose-600' : 'bg-emerald-700 hover:-translate-y-0.5 hover:bg-emerald-800 active:translate-y-0'
                     }`}
@@ -300,14 +297,14 @@ export default function AssistantPage() {
                   </button>
 
                   <div className="min-w-0 flex-1">
-                    <label htmlFor="assistant-input" className="sr-only">Nhập câu hỏi cho trợ lý</label>
+                    <label htmlFor="assistant-input" className="sr-only">{t("Nhập câu hỏi cho trợ lý")}</label>
                     <input
                       id="assistant-input"
                       type="text"
                       value={inputText}
                       onChange={(e) => setInputText(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleSendText()}
-                      placeholder="Nhập câu hỏi của bạn…"
+                      placeholder={t("Nhập câu hỏi của bạn…")}
                       className="field py-3"
                     />
                   </div>
@@ -316,7 +313,7 @@ export default function AssistantPage() {
                     type="button"
                     onClick={handleSendText}
                     disabled={!inputText.trim()}
-                    aria-label="Gửi câu hỏi"
+                    aria-label={t("Gửi câu hỏi")}
                     className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-slate-900 text-white transition-colors hover:bg-slate-800 disabled:opacity-40"
                   >
                     <Send className="h-4 w-4" aria-hidden="true" />
@@ -328,7 +325,7 @@ export default function AssistantPage() {
                     ref={fileInputRef}
                     type="file"
                     accept="audio/*"
-                    aria-label="Tải audio để chuyển thành văn bản"
+                    aria-label={t("Tải audio để chuyển thành văn bản")}
                     className="sr-only"
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
@@ -337,9 +334,9 @@ export default function AssistantPage() {
                         setSttError('');
                         const { transcribeAudio } = await import('@/services/assistant');
                         const text = await transcribeAudio(file, currentLang);
-                        if (text) sendMessage(text);
+                        if (text) sendMessage(text, undefined, currentLang);
                       } catch (err) {
-                        setSttError(err instanceof Error ? err.message : 'STT thất bại');
+                        setSttError(err instanceof Error ? err.message : t("STT thất bại"));
                       }
                     }}
                   />
@@ -349,7 +346,7 @@ export default function AssistantPage() {
                     className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
                   >
                     <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                    Tải audio để chuyển thành văn bản
+                    {t("Tải audio để chuyển thành văn bản")}
                   </button>
                   {sttError && <p role="alert" className="text-[12px] text-rose-600">{sttError}</p>}
                 </div>
@@ -362,7 +359,7 @@ export default function AssistantPage() {
           <div className="space-y-5">
             <div className="surface-card flex flex-col items-stretch gap-4 p-5 sm:flex-row sm:items-end">
               <div className="flex-1">
-                <label htmlFor="translate-source" className="field-label">Du khách nói</label>
+                <label htmlFor="translate-source" className="field-label">{t("Du khách nói")}</label>
                 <select id="translate-source" value={translateSource} onChange={(e) => setTranslateSource(e.target.value)} className="field">
                   {languages.map((l) => (
                     <option key={l.code} value={l.code}>{l.nativeName} ({l.name})</option>
@@ -378,14 +375,14 @@ export default function AssistantPage() {
                   setTranslateTarget(temp);
                 }}
                 className="mx-auto grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-300 bg-white text-slate-600 transition-colors hover:bg-slate-50"
-                aria-label="Đổi chiều ngôn ngữ"
-                title="Đổi chiều ngôn ngữ"
+                aria-label={t("Đổi chiều ngôn ngữ")}
+                title={t("Đổi chiều ngôn ngữ")}
               >
                 <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
               </button>
 
               <div className="flex-1">
-                <label htmlFor="translate-target" className="field-label">Dịch sang</label>
+                <label htmlFor="translate-target" className="field-label">{t("Dịch sang")}</label>
                 <select id="translate-target" value={translateTarget} onChange={(e) => setTranslateTarget(e.target.value)} className="field">
                   {languages.map((l) => (
                     <option key={l.code} value={l.code}>{l.nativeName} ({l.name})</option>
@@ -398,22 +395,22 @@ export default function AssistantPage() {
               <div className="surface-card flex h-72 flex-col justify-between p-5">
                 <div>
                   <div className="mb-3 flex items-center justify-between">
-                    <span className="section-kicker">Du khách phát biểu</span>
+                    <span className="section-kicker">{t("Du khách phát biểu")}</span>
                     <span className="chip py-0.5 uppercase">{translateSource}</span>
                   </div>
                   <p className="min-h-[60px] text-sm italic leading-relaxed text-slate-600">
-                    {sourceText ? `“${sourceText}”` : 'Nhấn micro hoặc chọn câu mẫu bên dưới để bắt đầu.'}
+                    {sourceText ? `“${sourceText}”` : t("Nhấn micro hoặc chọn câu mẫu bên dưới để bắt đầu.")}
                   </p>
                 </div>
 
                 <div className="border-t border-slate-100 pt-4">
                   <button
                     type="button"
-                    onClick={() => handleSimulateTranslate('Xin chào, đĩa cơm tấm này bao nhiêu tiền?')}
+                    onClick={() => setSample("Xin chào, đĩa cơm tấm này bao nhiêu tiền?")}
                     className="btn-primary w-full"
                   >
                     <Mic className="h-4 w-4" aria-hidden="true" />
-                    Nói câu tiếng Việt
+                    {t("Thử câu mẫu")}
                   </button>
                 </div>
               </div>
@@ -421,11 +418,11 @@ export default function AssistantPage() {
               <div className="surface-card flex h-72 flex-col justify-between p-5">
                 <div>
                   <div className="mb-3 flex items-center justify-between">
-                    <span className="section-kicker">Kết quả &amp; phát loa</span>
+                    <span className="section-kicker">{t("Kết quả & phát loa")}</span>
                     <span className="chip py-0.5 uppercase">{translateTarget}</span>
                   </div>
                   <p className="min-h-[60px] text-base font-medium leading-relaxed text-slate-900">
-                    {translatedResult || 'Bản dịch sẽ hiển thị tại đây và tự động phát âm thanh.'}
+                    {translatedResult || t("Bản dịch sẽ hiển thị tại đây và tự động phát âm thanh.")}
                   </p>
                 </div>
 
@@ -442,7 +439,7 @@ export default function AssistantPage() {
                     className="btn-secondary"
                   >
                     <Volume2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-                    Phát lại
+                    {t("Phát lại")}
                   </button>
                   <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Auto-TTS</span>
                 </div>
@@ -450,17 +447,17 @@ export default function AssistantPage() {
             </div>
 
             <div className="surface-card space-y-3 p-5">
-              <h2 className="section-kicker">Mẫu hội thoại thường dùng</h2>
+              <h2 className="section-kicker">{t("Mẫu hội thoại thường dùng")}</h2>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {quickPhrases.map((phrase) => (
                   <button
                     key={phrase}
                     type="button"
-                    onClick={() => handleSimulateTranslate(phrase)}
+                    onClick={() => setSample(phrase)}
                     className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left text-xs leading-relaxed text-slate-600 transition-colors hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-900"
                   >
                     <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
-                    {phrase}
+                    {source(phrase)}
                   </button>
                 ))}
               </div>

@@ -1,4 +1,4 @@
-import { apiUrl } from './api';
+export const HISTORY_UPDATED = 'seminar:history-updated';
 
 const API_ORIGIN = (process.env.NEXT_PUBLIC_API_ORIGIN ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080').replace(/\/+$/, '');
 

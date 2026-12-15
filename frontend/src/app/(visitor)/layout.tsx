@@ -1,3 +1,6 @@
+'use client';
+
+import { useVisitorTranslation, useVisitorDocumentLanguage } from '@/hooks/useVisitorTranslation';
 import { VisitorCatalogProvider } from '@/components/visitor/VisitorCatalog';
 import VisitorHeader from '@/components/visitor/VisitorHeader';
 import VisitorNavbar from '@/components/visitor/VisitorNavbar';
@@ -13,13 +16,15 @@ export default function VisitorLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const t = useVisitorTranslation();
+  useVisitorDocumentLanguage();
   return (
     <div className="visitor-shell flex min-h-screen flex-col">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-xl focus:bg-emerald-800 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
       >
-        Bỏ qua điều hướng, đến nội dung
+        {t("Bỏ qua điều hướng, đến nội dung")}
       </a>
       <AuthHydrator />
       <SwRegister />
