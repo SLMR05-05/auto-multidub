@@ -58,17 +58,17 @@ export default function CmsPlaybackLogsPage() {
     <div className="space-y-4">
       <h1 className="text-xl font-bold text-slate-900">Nhật ký phát (Playback Log)</h1>
       <div className="flex flex-wrap gap-2">
-        <select value={poiId} onChange={(e) => { setPoiId(e.target.value); setPage(0); }} className="rounded border px-2 py-1 text-sm">
+        <select aria-label="Lọc theo POI" value={poiId} onChange={(e) => { setPoiId(e.target.value); setPage(0); }} className="max-w-56 rounded border py-1 pl-2 pr-8 text-sm">
           <option value="">Tất cả POI</option>
           {pois.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <select value={triggerType} onChange={(e) => { setTriggerType(e.target.value); setPage(0); }} className="rounded border px-2 py-1 text-sm">
+        <select aria-label="Lọc theo trigger" value={triggerType} onChange={(e) => { setTriggerType(e.target.value); setPage(0); }} className="rounded border py-1 pl-2 pr-8 text-sm">
           <option value="">Tất cả trigger</option>
           <option value="GPS">GPS</option>
           <option value="QR">QR</option>
           <option value="MANUAL">MANUAL</option>
         </select>
-        <select value={languageCode} onChange={(e) => { setLanguageCode(e.target.value); setPage(0); }} className="rounded border px-2 py-1 text-sm">
+        <select aria-label="Lọc theo ngôn ngữ" value={languageCode} onChange={(e) => { setLanguageCode(e.target.value); setPage(0); }} className="rounded border py-1 pl-2 pr-8 text-sm">
           <option value="">Tất cả ngôn ngữ</option>
           {languages.map((language) => <option key={language.code} value={language.code}>{language.code}</option>)}
         </select>
