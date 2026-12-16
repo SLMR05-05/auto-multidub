@@ -27,6 +27,7 @@ export default function CmsUsersAuditPage() {
   const [auditTo, setAuditTo] = useState('');
   const [auditPage, setAuditPage] = useState(0);
   const [auditTotalPages, setAuditTotalPages] = useState(0);
+  const [activeTab, setActiveTab] = useState<'accounts' | 'audit'>('accounts');
 
   async function load() {
     setLoading(true);
@@ -57,15 +58,15 @@ export default function CmsUsersAuditPage() {
   useEffect(() => { void load(); }, [search, auditActor, auditEntity, auditAction, auditFrom, auditTo, auditPage]);
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6 max-w-full">
       {/* Header */}
       <div>
         <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
           <Users className="w-5 h-5 text-emerald-600" />
-          Quản trị Tài khoản Nhân sự & Nhật ký Kiểm toán (FR-CMS-02, FR-CMS-20)
+          Quản trị Tài khoản Nhân sự & Nhật ký Kiểm toán
         </h1>
         <p className="text-xs text-slate-500 mt-0.5">
-          Phân quyền RBAC (Admin, Editor, Analyst) và theo dõi nhật ký bất biến Audit Log
+          Phân quyền và theo dõi nhật ký bất biến Audit Log
         </p>
       </div>
 
@@ -73,9 +74,24 @@ export default function CmsUsersAuditPage() {
       {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
       {loading && <p role="status">Đang tải người dùng…</p>}
 
-      {/* Grid: Left = Users list, Right = Immutable Audit Log */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* User RBAC Management */}
+      <div role="tablist" aria-label="Tài khoản và nhật ký kiểm toán" className="flex gap-2 border-b border-slate-200">
+        <button
+          type="button" role="tab" aria-selected={activeTab === 'accounts'}
+          onClick={() => setActiveTab('accounts')}
+          className={`flex items-center gap-2 px-4 py-2.5 -mb-px border-b-2 text-sm font-bold transition-colors ${activeTab === 'accounts' ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+        >
+          <Shield className="w-4 h-4" /> Quản lý tài khoản
+        </button>
+        <button
+          type="button" role="tab" aria-selected={activeTab === 'audit'}
+          onClick={() => setActiveTab('audit')}
+          className={`flex items-center gap-2 px-4 py-2.5 -mb-px border-b-2 text-sm font-bold transition-colors ${activeTab === 'audit' ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+        >
+          <History className="w-4 h-4" /> Nhật ký kiểm toán
+        </button>
+      </div>
+
+      {activeTab === 'accounts' && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3 gap-2 flex-wrap">
             <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
@@ -159,8 +175,9 @@ export default function CmsUsersAuditPage() {
             ))}
           </div>
         </div>
+      )}
 
-        {/* Immutable Audit Log */}
+      {activeTab === 'audit' && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
@@ -249,7 +266,7 @@ export default function CmsUsersAuditPage() {
             </button>
           </div>
         </div>
-      </div>
+      )}
 
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

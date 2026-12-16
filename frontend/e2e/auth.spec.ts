@@ -72,5 +72,6 @@ test('cms audit log page loads', async ({ page }) => {
   await page.getByRole('button', { name: 'Đăng nhập' }).click();
   await expect(page).toHaveURL(/\/cms\/dashboard/);
   await page.goto('/cms/users');
+  await page.getByRole('tab', { name: 'Nhật ký kiểm toán' }).click();
   await expect(page.getByRole('heading', { name: 'Nhật ký kiểm toán (Audit Log)' })).toBeVisible();
 });

@@ -5,7 +5,7 @@
 |---|---|
 | **Tên sản phẩm** | Hệ thống Thuyết minh tự động (Auto-narration System) |
 | **Thành phần hệ thống** | Mobile App (Android du khách), Web Admin/CMS (Quản trị viên & Biên tập viên), Backend API & Analytics, QR Code hiện trường |
-| **Phiên bản tài liệu** | 1.2 (Cập nhật Xác thực Du khách Web App, Đăng nhập Google OAuth2 & Đa phương thức) |
+| **Phiên bản tài liệu** | 1.3 (16/12/2026 — tái cấu trúc Phần 2 theo danh sách module tổng hợp; bổ sung module FR-I18N, FR-AI; cập nhật chính sách guest access) |
 | **Khu vực triển khai thí điểm** | Các phường Khánh Hội, Vĩnh Hội, Xóm Chiếu (theo hệ thống trạm dừng xe buýt) |
 | **Đối tượng độc giả** | Nhóm phát triển phần mềm, Tester/QA, Giảng viên & Hội đồng đánh giá, Đơn vị vận hành du lịch |
 
@@ -88,11 +88,11 @@
 * Kích hoạt tức thì bằng quét mã QR tại các trạm dừng xe buýt, hoàn toàn không phụ thuộc tín hiệu GPS.
 * Kiến trúc Offline-first bằng SQLite, đồng bộ dữ liệu vi sai (Delta Sync), quản lý gói tải offline theo khu vực/ngôn ngữ.
 * Hỗ trợ 7 ngôn ngữ quốc tế cho giao diện và nội dung thuyết minh.
-* **Xác thực người dùng Web App & Quản lý tài khoản Du khách**: Bắt buộc đăng ký và đăng nhập tài khoản để truy cập đầy đủ các phân hệ của Web App. Hỗ trợ đăng nhập một chạm qua **Google OAuth 2.0 (Google Sign-In)**, Email & Mật khẩu, liên kết mạng xã hội (Apple ID, Facebook Login). Cho phép lưu POI yêu thích và đồng bộ hành trình.
+* **Xác thực người dùng Web App & Quản lý tài khoản Du khách**: Hỗ trợ đăng nhập một chạm qua **Google OAuth 2.0 (Google Sign-In)**, Email & Mật khẩu, liên kết mạng xã hội (Apple ID, Facebook Login). Guest (chưa đăng nhập) vẫn xem tự do toàn bộ Web App; chỉ trang hồ sơ/tài khoản (`/profile`) yêu cầu đăng nhập vì lưu dữ liệu gắn tài khoản (FR-AUTH-09). Cho phép lưu POI yêu thích và đồng bộ hành trình khi đã đăng nhập.
 * Trang Web CMS: Quản lý POI, Audio, Bản dịch, Tour, Sinh mã QR, Xuất bản dữ liệu, Báo cáo Analytics và Quản trị tài khoản người dùng/du khách.
 
 #### Ngoài phạm vi phiên bản đầu (Out of Scope):
-* Không bắt buộc đăng nhập đối với du khách quét mã QR xem nhanh nội dung tóm tắt tại trạm (Guest Mode / Quick Preview - nếu cấu hình), nhưng yêu cầu đăng nhập tài khoản đầy đủ để truy cập toàn diện Web App, tương tác trợ lý Voice AI và đồng bộ dữ liệu.
+* Không còn bắt buộc đăng nhập toàn trang Web App: guest xem tự do mọi trang visitor trừ `/profile` (dữ liệu tài khoản); `/cms/**` vẫn bắt buộc phiên nhân sự (chi tiết FR-AUTH-09, thay thế một phần quyết định #16).
 * Không tích hợp tính năng thanh toán, mua vé tham quan hoặc đặt tour trực tuyến.
 * Không xây dựng tính năng dẫn đường từng bước rẽ (Turn-by-turn navigation — chỉ mở ứng dụng bản đồ ngoài).
 * Không xây dựng tính năng mạng xã hội, bình luận, chấm điểm sao.
@@ -151,6 +151,25 @@
 
 ## PHẦN 2: YÊU CẦU CHỨC NĂNG CHI TIẾT (FUNCTIONAL REQUIREMENTS)
 
+### Danh sách module chức năng
+
+| STT | Module | Mã | Phạm vi | Mục chi tiết |
+|:---:|---|---|---|:---:|
+| 1 | Bản đồ | FR-MAP | Hiển thị bản đồ, POI đã xuất bản, POI gần nhất, lộ trình tour | 10 |
+| 2 | Chi tiết POI | FR-DET | Màn hình chi tiết POI, nghe thủ công, fallback ngôn ngữ, ảnh offline | 11 |
+| 3 | Geofence Engine | FR-GEO | Phát hiện vào/ra vùng kích hoạt, debounce, hysteresis, APPROACH | 12 |
+| 4 | Narration Engine | FR-NAR | Chọn nguồn phát (audio/TTS), hàng đợi, cooldown, tiến độ nghe | 13 |
+| 5 | Dữ liệu, Offline & Đồng bộ | FR-CON | SQLite, delta sync, gói offline, cache PWA | 14 |
+| 6 | QR Code | FR-QR | Cấu trúc mã QR, quét trong app, link dự phòng, nhật ký quét | 15 |
+| 7 | Cài đặt & Giao diện | FR-SET | Ngôn ngữ, giọng đọc/tốc độ, GPS, bán kính, riêng tư | 16 |
+| 8 | Web CMS — Quản trị nội dung | FR-CMS | POI, bản dịch, audio/TTS, tour, trạm buýt, QR, xuất bản, audit | 17 |
+| 9 | Phân tích dữ liệu | FR-ANA | Ẩn danh, tracking, dashboard, top POI, heatmap | 18 |
+| 10 | Xác thực & Quản lý người dùng Web App | FR-AUTH | Đăng ký/đăng nhập, OAuth, phiên JWT, hồ sơ, yêu thích, guest access | 19 |
+| 11 | Đa ngôn ngữ giao diện Visitor | FR-I18N | Từ điển UI 7 ngôn ngữ, bộ chọn ngôn ngữ dự phòng | 20 |
+| 12 | Trợ lý Voice AI & Dictation/STT | FR-AI | Hội thoại assistant, nhận giọng trình duyệt, STT phía server | 21 |
+
+---
+
 ### 9. Bảng tham số hệ thống mặc định (System Parameters)
 
 | Mã | Tên tham số | Giá trị mặc định đề xuất | Vị trí cấu hình |
@@ -180,6 +199,8 @@
 | **FR-MAP-06** | Xin quyền vị trí và xử lý từ chối | Có màn hình giải thích trước khi xin quyền; nếu từ chối vẫn cho xem bản đồ, nghe thủ công và quét QR; có nút dẫn tới cài đặt máy. | **M** |
 | **FR-MAP-07** | Danh sách POI dạng List | Cung cấp danh sách song song, hỗ trợ sắp xếp theo khoảng cách, tìm theo tên, lọc theo Tour. | **S** |
 | **FR-MAP-08** | Hiển thị lộ trình Tour | Khi chọn Tour, các POI được nối tuyến theo chỉ số `order_index` và đánh số thứ tự trên bản đồ. | **S** |
+| **FR-MAP-09** | Hiển thị toàn bộ POI đã xuất bản, không phụ thuộc tour | Bản đồ chính hiện mọi POI đã publish từ CMS và tự động fit bounds vào tất cả điểm; có badge đếm tổng số POI. | **M** |
+| **FR-MAP-10** | Sheet POI trên mobile đóng/mở lại được | Bottom sheet chi tiết POI đóng bằng nút X và mở lại khi chạm marker khác; không cần tải lại trang. | **S** |
 
 ---
 
@@ -190,7 +211,7 @@
 | **FR-DET-01** | Màn hình chi tiết POI | Hiển thị tên, mô tả theo ngôn ngữ chọn, thư viện ảnh vuốt ngang, nút Phát/Tạm dừng, danh sách Tour liên quan. | **M** |
 | **FR-DET-02** | Cơ chế nghe thủ công | Bấm “Nghe” thì phát ngay lập tức kể cả khi đang trong thời gian Cooldown; nhật ký ghi nhận `trigger_type = MANUAL`. | **M** |
 | **FR-DET-03** | Liên kết bản đồ chỉ đường (Map link) | Nút “Chỉ đường” mở ứng dụng bản đồ mặc định của điện thoại (Google Maps) dẫn đường tới đúng tọa độ POI. | **S** |
-| **FR-DET-04** | Chuỗi dự phòng ngôn ngữ (Fallback) | Nếu thiếu bản dịch ngôn ngữ chọn, hệ thống tự động fallback: Ngôn ngữ chọn $\rightarrow$ Tiếng Anh (`en`) $\rightarrow$ Tiếng Việt (`vi`), kèm nhãn “Chưa có bản dịch”. | **M** |
+| **FR-DET-04** | Chuỗi dự phòng ngôn ngữ (Fallback) | Bản dịch thiếu ngôn ngữ chọn: fallback Ngôn ngữ chọn $\rightarrow$ Tiếng Anh (`en`) $\rightarrow$ Tiếng Việt (`vi`), kèm nhãn “Chưa có bản dịch”. Audio: chỉ dùng file thu sẵn đúng ngôn ngữ của bản dịch đang hiển thị; không có thì đọc TTS kịch bản của ngôn ngữ đó (không phát audio ngôn ngữ khác). | **M** |
 | **FR-DET-05** | Hiển thị ảnh khi Offline | Ảnh thuộc gói đã tải hiển thị không cần mạng; ảnh chưa tải hiển thị ảnh giữ chỗ (placeholder), không gây crash ứng dụng. | **M** |
 
 ---
@@ -223,7 +244,7 @@
 ### 13. Module Narration Engine (FR-NAR)
 
 * **Thứ tự ưu tiên nguồn phát âm thanh**:  
-  $$\text{Audio local đúng ngôn ngữ} \rightarrow \text{Audio streaming trực tuyến} \rightarrow \text{TTS đúng ngôn ngữ} \rightarrow \text{TTS ngôn ngữ mặc định (vi)} \rightarrow \text{Hiển thị văn bản kèm thông báo}$$
+  $$\text{Audio đúng ngôn ngữ bản dịch} \rightarrow \text{TTS đúng ngôn ngữ} \rightarrow \text{TTS ngôn ngữ mặc định (vi)} \rightarrow \text{Hiển thị văn bản kèm thông báo}$$
 
 | ID | Yêu cầu chức năng | Tiêu chí nghiệm thu (AC) | Ưu tiên |
 |---|---|---|:---:|
@@ -239,6 +260,8 @@
 | **FR-NAR-10** | Ghi nhật ký lịch sử phát (Playback_Log) | Ghi nhận `device_id`, `poi_id`, `trigger_type`, `audio_mode`, `start_time`, `end_time`, `listened_seconds`, `is_completed`; lưu tức thì vào SQLite cục bộ. | **M** |
 | **FR-NAR-11** | Xử lý lỗi phát âm thanh | File audio hỏng thì chuyển sang TTS; TTS lỗi thì hiện văn bản; app không crash; phát lỗi không bị tính cooldown. | **M** |
 | **FR-NAR-12** | Công tắc tạm dừng "Tự động phát" nhanh | Nút gạt nhanh trên màn hình chính; khi tắt: GPS không tự phát nhưng vẫn ghi nhận sự kiện phục vụ thống kê (nếu bật). | **S** |
+| **FR-NAR-13** | Chọn audio theo ngôn ngữ bản dịch | Chỉ phát file thu sẵn đúng ngôn ngữ của bản dịch đang hiển thị; thiếu file thì TTS bằng kịch bản của ngôn ngữ đó; đổi ngôn ngữ phải dừng bản đang phát. | **M** |
+| **FR-NAR-14** | Cập nhật tiến độ nghe (Playback progress) | Client gửi tiến độ cùng một UUID (`progress=true`, tối thiểu mỗi 3 giây và khi pause/kết thúc/ẩn trang); server chỉ chấp nhận tăng `listened_seconds`, cấm sửa thiết bị/POI/trigger/chế độ/ngôn ngữ/mã QR/thời điểm bắt đầu; chống trùng lặp idempotent. | **M** |
 
 ---
 
@@ -257,6 +280,7 @@
 | **FR-CON-09** | Gửi log lên máy chủ | Gửi theo lô khi có mạng; mỗi bản ghi có UUID chống trùng lặp (Idempotent); thất bại thì thử lại với cơ chế Exponential Backoff. | **M** |
 | **FR-CON-10** | Dữ liệu khởi tạo lần đầu | Lần đầu mở app cần mạng tải danh sách POI cơ bản hoặc đóng gói sẵn bộ dữ liệu mẫu trong APK; nếu không có thì hiện hướng dẫn rõ ràng. | **M** |
 | **FR-CON-11** | Kiểm tra toàn vẹn khi Offline | Bật Chế độ máy bay: 100% các điểm POI thuộc gói đã tải đều phát được nội dung thuyết minh đầy đủ (đáp ứng KPI K8). | **M** |
+| **FR-CON-12** | Quy tắc cache của Service Worker | Cache-first cho media/gói offline, chỉ lưu response 200 đầy đủ (không lưu lỗi, không lưu response Range một phần); tự xóa cache cũ khi activate; điều hướng offline fallback về app shell. | **M** |
 
 ---
 
@@ -317,8 +341,10 @@
 | **FR-CMS-17** | Thống kê lượt quét QR | Báo cáo số lượt quét theo từng mã QR, theo điểm dừng xe buýt, theo phường và khoảng thời gian. | **S** |
 | **FR-CMS-18** | Cơ chế xuất bản nội dung (Publish) | Bấm Xuất bản $\rightarrow$ kiểm tra điều kiện Publish Gate $\rightarrow$ tăng phiên bản `data_version`; ghi nhận `Audit_Log`. | **M** |
 | **FR-CMS-19** | Build gói dữ liệu Offline | Tạo gói offline theo tour/khu vực + ngôn ngữ; hiển thị dung lượng, phiên bản; yêu cầu phải có bản đã xuất bản. | **M** |
-| **FR-CMS-20** | Nhật ký kiểm toán (Audit_Log) | Ghi nhận: Ai làm, hành động gì, dữ liệu trước/sau, thời gian; bộ lọc tra cứu; cấm sửa hoặc xóa. | **S** |
+| **FR-CMS-20** | Nhật ký kiểm toán (Audit_Log) | Ghi nhận: Ai làm, hành động gì, dữ liệu trước/sau, thời gian; bộ lọc tra cứu; cấm sửa hoặc xóa. Bao phủ mọi thao tác CMS gồm nội dung, ngôn ngữ, cài đặt hệ thống, thiết bị và import bản dịch. | **S** |
 | **FR-CMS-21** | Nhật ký sử dụng (Playback_Log) | Xem danh sách các lượt nghe ẩn danh; lọc theo POI, thời gian, loại trigger (GPS/QR/Manual), ngôn ngữ. | **S** |
+| **FR-CMS-22** | Trang Kho Audio & TTS (2 tab) | Tab “Tải Audio lên”: player nghe trực tiếp trên từng hàng audio hiện có kèm thời lượng; tải lên tự trích xuất thời lượng và tính checksum. Tab “TTS”: nghe thử giọng đọc trình duyệt theo ngôn ngữ, thiếu giọng phù hợp thì fallback giọng mặc định kèm cảnh báo. | **S** |
+| **FR-CMS-23** | Trang Tài khoản & Audit (2 tab) | Tab “Quản lý tài khoản”: tìm kiếm, tạo nhân sự, đổi vai trò, khóa/mở khóa, đặt lại mật khẩu. Tab “Nhật ký kiểm toán”: lọc theo người thực hiện, loại đối tượng, hành động, khoảng ngày; phân trang; xem dữ liệu trước/sau. | **M** |
 
 ---
 
@@ -343,12 +369,13 @@
 | **FR-ANA-09** | Bản đồ nhiệt vị trí (Heatmap) | Lớp nhiệt Heatmap trực quan trên bản đồ; lọc theo khung giờ, ngày trong tuần, theo Tour; tuân thủ quy tắc ẩn danh. | **S** |
 | **FR-ANA-10** | Mô hình tuyến di chuyển mẫu | Hiển thị tuyến đường di chuyển ẩn danh; thống kê luồng chuyển tiếp giữa các POI (từ POI A sang POI B). | **C** |
 | **FR-ANA-11** | Xuất báo cáo tổng hợp | Hỗ trợ xuất báo cáo số liệu tổng hợp ra định dạng CSV; không bao gồm dữ liệu thô gắn với thiết bị cụ thể. | **C** |
+| **FR-ANA-12** | Bản đồ nhiệt lượt nghe (Listen Heatmap) | Endpoint đếm lượt nghe theo POI; lọc khoảng giờ (giờ Việt Nam UTC+7), thứ trong tuần, tuyến tour; quyền ADMIN/ANALYST. | **S** |
 
 ---
 
 ### 19. Module Xác thực & Quản lý Người dùng Web App (FR-AUTH)
 
-Hệ thống cung cấp cơ chế đăng ký và đăng nhập bắt buộc cho Du khách khi truy cập Web App, tích hợp Single Sign-On (SSO) qua Google OAuth 2.0 và các nhà cung cấp phổ biến, kết hợp với phiên làm việc bảo mật cao bằng JWT (Access Token + Refresh Token).
+Hệ thống cung cấp cơ chế đăng ký và đăng nhập cho Du khách (trang tài khoản `/profile` bắt buộc đăng nhập — FR-AUTH-09), tích hợp Single Sign-On (SSO) qua Google OAuth 2.0 và các nhà cung cấp phổ biến, kết hợp với phiên làm việc bảo mật cao bằng JWT (Access Token + Refresh Token).
 
 | ID | Yêu cầu chức năng | Tiêu chí nghiệm thu (Acceptance Criteria - AC) | Ưu tiên |
 |---|---|---|:---:|
@@ -360,12 +387,33 @@ Hệ thống cung cấp cơ chế đăng ký và đăng nhập bắt buộc cho 
 | **FR-AUTH-06** | Lưu danh sách POI yêu thích (Favorites) | Nút "Yêu thích" (Bookmark) tại màn hình chi tiết POI; danh sách yêu thích lưu vào bảng `user_favorites` gắn liền tài khoản; đồng bộ tức thì trên Web App. | **M** |
 | **FR-AUTH-07** | Liên kết dữ liệu thiết bị với tài khoản | Khi du khách đăng nhập, hệ thống tự động liên kết `device_id` hiện tại với `user_id`, cho phép gom lịch sử nghe và đối thoại Voice AI vào tài khoản cá nhân. | **M** |
 | **FR-AUTH-08** | Quản lý người dùng tại CMS | Admin có thể xem danh sách toàn bộ người dùng (phân loại Admin, Editor, Analyst, Du khách), tìm kiếm theo email/tên, khóa hoặc mở khóa tài khoản vi phạm. | **M** |
+| **FR-AUTH-09** | Chính sách truy cập khách (Guest access) | Guest (chưa đăng nhập) xem tự do mọi trang visitor (bản đồ, danh sách, tour, trợ lý, quét QR, offline, cài đặt, chi tiết POI, link QR); chỉ `/profile` bắt buộc đăng nhập vì chứa dữ liệu tài khoản (hồ sơ, liên kết, yêu thích đồng bộ, lịch sử). CMS (`/cms/**` trừ `/cms/login`) vẫn bắt buộc phiên nhân sự. Middleware kiểm tra cookie `refresh_token`, chuyển hướng kèm `callbackUrl` nội bộ. | **M** |
+
+---
+
+### 20. Module Đa ngôn ngữ giao diện Visitor (FR-I18N)
+
+| ID | Yêu cầu chức năng | Tiêu chí nghiệm thu (AC) | Ưu tiên |
+|---|---|---|:---:|
+| **FR-I18N-01** | Từ điển giao diện 7 ngôn ngữ tập trung | Toàn bộ giao diện visitor + auth dịch đủ `vi/en/zh-CN/th/hi/ko/ja` từ một từ điển duy nhất (`frontend/src/lib/i18n.ts`, hook `useVisitorI18n`); đổi ngôn ngữ cập nhật cả UI lẫn nội dung POI, không cần khởi động lại app. | **M** |
+| **FR-I18N-02** | Tên ngôn ngữ chuẩn hoá ở frontend | Tên hiển thị ngôn ngữ được chuẩn hoá phía client (ví dụ `zh-CN` → Chinese/简体中文, `th` → Thai/ไทย), không sửa dữ liệu DB. | **S** |
+| **FR-I18N-03** | Danh sách ngôn ngữ dự phòng phía client | Bộ chọn ngôn ngữ có sẵn danh sách mặc định ngay khi mở trang; API ngôn ngữ chỉ ghi đè khi thành công — endpoint chậm/lỗi không làm trống danh sách. | **M** |
+
+---
+
+### 21. Module Trợ lý Voice AI & Dictation/STT (FR-AI)
+
+| ID | Yêu cầu chức năng | Tiêu chí nghiệm thu (AC) | Ưu tiên |
+|---|---|---|:---:|
+| **FR-AI-01** | Phiên hội thoại toàn màn hình | Assistant là một phiên chat duy nhất toàn màn hình (chỉ cuộn trong vùng tin nhắn, composer dính đáy); không còn tab Phiên dịch 2 chiều, gợi ý câu hỏi mẫu hay thanh tab. | **M** |
+| **FR-AI-02** | Nhập liệu bằng giọng nói phía trình duyệt | Web Speech API tạo phiên nhận dạng mới mỗi lần nói, tự thử lại một lần khi lỗi `network`, nối chữ giữa các lần bấm; mic chỉ ghi vào ô nhập, chat chữ không tự phát tiếng. | **M** |
+| **FR-AI-03** | STT phía server (fallback bền vững) | Trình duyệt không hỗ trợ nhận giọng (ví dụ Brave) hoặc lỗi mạng: ghi âm bằng MediaRecorder gửi `POST /api/v1/app/assistant/transcribe`; provider cấu hình qua `app.stt.provider` (`openai` Whisper API / `local` Whisper cục bộ qua `scripts/stt_transcribe.py` / `none` → 501). Đường `local` yêu cầu máy chủ cài `faster-whisper` + tải model. | **S** |
 
 ---
 
 ## PHẦN 3: YÊU CẦU PHI CHỨC NĂNG, DỮ LIỆU & LỘ TRÌNH TRIỂN KHAI
 
-### 21. Yêu cầu phi chức năng (Non-Functional Requirements - NFR)
+### 22. Yêu cầu phi chức năng (Non-Functional Requirements - NFR)
 
 | ID | Nhóm yêu cầu | Chỉ tiêu kỹ thuật đo lường | Ưu tiên |
 |---|---|---|:---:|
@@ -387,7 +435,7 @@ Hệ thống cung cấp cơ chế đăng ký và đăng nhập bắt buộc cho 
 
 ---
 
-### 22. Danh mục 7 ngôn ngữ quốc tế hỗ trợ
+### 23. Danh mục 7 ngôn ngữ quốc tế hỗ trợ
 
 | STT | Ngôn ngữ | Mã ISO | Tên hiển thị trong App | Locale TTS | Hệ chữ viết |
 |:---:|---|:---:|---|:---:|---|
@@ -401,7 +449,7 @@ Hệ thống cung cấp cơ chế đăng ký và đăng nhập bắt buộc cho 
 
 ---
 
-### 23. Bảng 16 Quyết định kỹ thuật đã chốt
+### 24. Bảng 16 Quyết định kỹ thuật đã chốt
 
 | # | Vấn đề kỹ thuật | Quyết định chính thức | Trạng thái |
 |:---:|---|---|:---:|
@@ -420,11 +468,11 @@ Hệ thống cung cấp cơ chế đăng ký và đăng nhập bắt buộc cho 
 | **13** | Chính sách lưu giữ dữ liệu | Vị trí thô xóa sau 90 ngày; nhật ký `Playback_Log` lưu 12 tháng. | Chốt chính thức |
 | **14** | Hạ tầng máy chủ triển khai | Sử dụng VPS chi phí thấp hoặc Cloud Free Tier phù hợp ngân sách đề tài. | Chốt một phần |
 | **15** | Xóa dữ liệu server theo yêu cầu | Có; cung cấp endpoint `DELETE /v1/devices/{id}/data` theo chuẩn quyền riêng tư. | Chốt chính thức |
-| **16** | Xác thực người dùng trên Web App | Bắt buộc đăng ký/đăng nhập để truy cập Web App. Hỗ trợ Email/Mật khẩu và Google OAuth 2.0 (mặc định), mở rộng Apple ID / Facebook. | Chốt chính thức |
+| **16** | Xác thực người dùng trên Web App | Guest xem tự do Web App; chỉ `/profile` (hồ sơ, liên kết, yêu thích đồng bộ, lịch sử) bắt buộc đăng nhập. Hỗ trợ Email/Mật khẩu và Google OAuth 2.0 (mặc định), mở rộng Apple ID / Facebook. (Cập nhật 16/12/2026 — xem FR-AUTH-09; thay thế quyết định cũ "bắt buộc đăng nhập toàn trang") | Đã cập nhật |
 
 ---
 
-### 24. Lộ trình phát triển sản phẩm (Product Roadmap)
+### 25. Lộ trình phát triển sản phẩm (Product Roadmap)
 
 | Giai đoạn | Mục tiêu cốt lõi | Nội dung công việc trọng tâm | Điều kiện qua cổng |
 |---|---|---|---|
