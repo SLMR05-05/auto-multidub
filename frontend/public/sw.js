@@ -1,4 +1,4 @@
-const CACHE_NAME = 'auto-multidub-v2';
+const CACHE_NAME = 'auto-multidub-v3';
 const APP_SHELL = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -18,8 +18,8 @@ self.addEventListener('fetch', (event) => {
   // Cache-first for media assets, with basename fallback across offline package caches.
   if (url.pathname.startsWith('/api/v1/media/') || url.pathname.startsWith('/api/v1/app/offline-packages/')) {
     event.respondWith((async () => {
-      const cached = await caches.match(event.request);
-      if (cached) return cached;
+      const cached = await caches.match(event.request, { ignoreVary: true });
+      if (cached && cached.status === 200) return cached;
       const basename = url.pathname.split('/').pop();
       if (basename) {
         const keys = await caches.keys();
@@ -29,15 +29,19 @@ self.addEventListener('fetch', (event) => {
           const match = reqs.find((r) => r.url.endsWith('/' + basename) || r.url.endsWith(basename));
           if (match) {
             const r = await cache.match(match);
-            if (r) return r;
+            if (r && r.status === 200) return r;
           }
         }
       }
       try {
         const res = await fetch(event.request);
-        const clone = res.clone();
-        const cache = await caches.open(CACHE_NAME);
-        cache.put(event.request, clone).catch(() => undefined);
+        // Only cache complete successful responses: caching errors or
+        // partial (206 Range) bodies poisons playback for later requests.
+        if (res.status === 200 && !event.request.headers.has('range')) {
+          const clone = res.clone();
+          const cache = await caches.open(CACHE_NAME);
+          cache.put(event.request, clone).catch(() => undefined);
+        }
         return res;
       } catch {
         return new Response('', { status: 503 });

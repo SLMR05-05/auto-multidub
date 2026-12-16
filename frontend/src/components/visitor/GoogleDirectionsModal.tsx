@@ -1,6 +1,5 @@
 'use client';
 
-import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
@@ -18,6 +17,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import type { Poi } from '@/types';
+import { useVisitorI18n } from '@/hooks/useVisitorI18n';
 
 interface GoogleDirectionsModalProps {
   poi: Poi;
@@ -32,7 +32,7 @@ export default function GoogleDirectionsModal({
   isOpen,
   onClose,
 }: GoogleDirectionsModalProps) {
-  const t = useVisitorTranslation();
+  const { t } = useVisitorI18n();
   const mapElementRef = useRef<HTMLDivElement>(null);
   const directionsRendererRef = useRef<any>(null);
   const directionsServiceRef = useRef<any>(null);
@@ -77,14 +77,14 @@ export default function GoogleDirectionsModal({
         () => {
           // Fallback to District 4 center (TP.HCM) if permission denied
           setUserLocation({ lat: 10.7601, lng: 106.7034 });
-          setErrorMsg(t("Không thể định vị GPS chính xác. Đã dùng vị trí mặc định tại Quận 4."));
+          setErrorMsg(t('dirGeoFallback'));
         },
         { enableHighAccuracy: true, timeout: 8000 }
       );
     } else {
       setUserLocation({ lat: 10.7601, lng: 106.7034 });
     }
-  }, [isOpen, apiKey]);
+  }, [isOpen, apiKey, t]);
 
   // Load Google Maps Script
   useEffect(() => {
@@ -110,7 +110,7 @@ export default function GoogleDirectionsModal({
         };
         script.onerror = () => {
           if (!isCancelled) {
-            setErrorMsg(t("Không thể tải Google Maps API. Vui lòng kiểm tra lại API Key hoặc kết nối mạng."));
+            setErrorMsg(t('dirApiError'));
             setLoading(false);
           }
         };
@@ -159,7 +159,7 @@ export default function GoogleDirectionsModal({
 
       calculateRoute(travelMode);
     } catch {
-      setErrorMsg(t("Lỗi khởi tạo bản đồ Google Maps."));
+      setErrorMsg(t('dirInitError'));
       setLoading(false);
     }
   };
@@ -198,7 +198,7 @@ export default function GoogleDirectionsModal({
           });
         }
       } else {
-        setErrorMsg(t("Không tìm thấy lộ trình bằng {0} (Mã lỗi: {1}).", mode.toLowerCase(), status));
+        setErrorMsg(t('dirRouteNotFound', { mode: mode.toLowerCase(), status }));
         setRouteInfo(null);
       }
     });
@@ -226,11 +226,11 @@ export default function GoogleDirectionsModal({
             </div>
             <div className="min-w-0">
               <h2 id="directions-modal-title" className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
-                {t("Chỉ đường tới")} {poi.name}
+                {t('dirTitle', { name: poi.name })}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-500 flex items-center gap-1">
                 <MapPin className="w-3.5 h-3.5 text-rose-500" />
-                <span>{poi.ward?.name ? t("{0}, Quận 4, TP.HCM", poi.ward.name) : t("Quận 4, TP. Hồ Chí Minh")}</span>
+                <span>{poi.ward?.name ? t('dirWardLine', { ward: poi.ward.name }) : t('dirDefaultLocation')}</span>
               </p>
             </div>
           </div>
@@ -239,7 +239,7 @@ export default function GoogleDirectionsModal({
             type="button"
             onClick={onClose}
             className="p-2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition"
-            aria-label={t("Đóng chỉ dẫn đường")}
+            aria-label={t('dirCloseAria')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -253,10 +253,10 @@ export default function GoogleDirectionsModal({
             </div>
             <div className="max-w-md space-y-2">
               <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                {t("Chưa cấu hình Google Maps API Key")}
+                {t('dirMissingKeyTitle')}
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-500 leading-relaxed">
-                {t("Để hiển thị bản đồ dẫn đường tương tác trực tiếp trong web, vui lòng thêm khóa API vào file")}{' '}
+                {t('dirMissingKeyDesc')}{' '}
                 <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-emerald-600 font-semibold">
                   frontend/.env.local
                 </code>
@@ -274,16 +274,16 @@ export default function GoogleDirectionsModal({
                 rel="noopener noreferrer"
                 className="flex-1 py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition"
               >
-                <span>{t("Mở Google Maps chỉ đường")}</span>
+                <span>{t('dirOpenGoogle')}</span>
                 <ExternalLink className="w-4 h-4" />
               </a>
               <button
                 type="button"
                 onClick={onClose}
                 className="py-3 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs sm:text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-                aria-label={t("Đóng")}
+                aria-label={t('commonClose')}
               >
-                {t("Đóng")}
+                {t('commonClose')}
               </button>
             </div>
           </div>
@@ -297,7 +297,7 @@ export default function GoogleDirectionsModal({
               {loading && (
                 <div className="absolute inset-0 bg-white/70 dark:bg-slate-900/70 backdrop-blur-xs flex items-center justify-center gap-2 text-slate-700 dark:text-slate-200 text-sm font-semibold z-10">
                   <Loader2 className="w-5 h-5 animate-spin text-sky-600" />
-                  <span>{t("Đang tính toán tuyến đường tối ưu...")}</span>
+                  <span>{t('dirCalculating')}</span>
                 </div>
               )}
 
@@ -313,7 +313,7 @@ export default function GoogleDirectionsModal({
                   }`}
                 >
                   <Footprints className="w-4 h-4" />
-                  <span>{t("Đi bộ")}</span>
+                  <span>{t('dirWalking')}</span>
                 </button>
 
                 <button
@@ -326,7 +326,7 @@ export default function GoogleDirectionsModal({
                   }`}
                 >
                   <Car className="w-4 h-4" />
-                  <span>{t("Xe máy / Ô tô")}</span>
+                  <span>{t('dirDriving')}</span>
                 </button>
 
                 <button
@@ -339,7 +339,7 @@ export default function GoogleDirectionsModal({
                   }`}
                 >
                   <Bus className="w-4 h-4" />
-                  <span>{t("Xe buýt")}</span>
+                  <span>{t('dirTransit')}</span>
                 </button>
               </div>
             </div>
@@ -352,7 +352,7 @@ export default function GoogleDirectionsModal({
                   <div className="grid grid-cols-2 gap-3">
                     <div className="p-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
                       <span className="text-[11px] uppercase font-bold text-slate-500 block mb-0.5">
-                        {t("Thời gian ước tính")}
+                        {t('dirEta')}
                       </span>
                       <div className="flex items-center gap-1.5 text-base sm:text-lg font-black text-sky-600">
                         <Clock className="w-5 h-5 shrink-0" />
@@ -362,7 +362,7 @@ export default function GoogleDirectionsModal({
 
                     <div className="p-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
                       <span className="text-[11px] uppercase font-bold text-slate-500 block mb-0.5">
-                        {t("Quãng đường")}
+                        {t('dirDistance')}
                       </span>
                       <div className="flex items-center gap-1.5 text-base sm:text-lg font-black text-emerald-600">
                         <Compass className="w-5 h-5 shrink-0" />
@@ -371,7 +371,7 @@ export default function GoogleDirectionsModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="text-xs text-slate-500 py-1">{t("Đang chờ lộ trình...")}</div>
+                  <div className="text-xs text-slate-500 py-1">{t('dirWaiting')}</div>
                 )}
 
                 {errorMsg && (
@@ -385,7 +385,7 @@ export default function GoogleDirectionsModal({
               {/* Step-by-Step Instructions */}
               <div className="flex-1 overflow-y-auto p-4 space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                  {t("Chi tiết lộ trình từng bước (")}{routeInfo?.steps.length || 0} {t("bước)")}
+                  {t('dirSteps', { n: routeInfo?.steps.length || 0 })}
                 </h3>
 
                 {routeInfo?.steps && routeInfo.steps.length > 0 ? (
@@ -414,7 +414,7 @@ export default function GoogleDirectionsModal({
                   </div>
                 ) : (
                   <div className="text-center py-8 text-xs text-slate-500">
-                    {t("Không có chỉ dẫn bước chi tiết.")}
+                    {t('dirNoSteps')}
                   </div>
                 )}
               </div>
@@ -428,7 +428,7 @@ export default function GoogleDirectionsModal({
                   className="w-full py-3 px-4 rounded-2xl bg-sky-600 hover:bg-sky-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-sky-600/20 transition"
                 >
                   <Navigation className="w-4 h-4" />
-                  <span>{t("Khởi hành với Google Maps App")}</span>
+                  <span>{t('dirLaunch')}</span>
                   <ExternalLink className="w-3.5 h-3.5 opacity-80" />
                 </a>
               </div>

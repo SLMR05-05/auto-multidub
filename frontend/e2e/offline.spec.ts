@@ -67,7 +67,7 @@ test('downloaded offline package serves audio with the network disabled', async 
   }
   const row = page.locator('li', { hasText: pkg!.name });
   await expect(row).toBeVisible();
-  await row.getByRole('button', { name: 'Tải', exact: true }).click();
+  await row.getByRole('button', { name: 'Tải gói', exact: true }).click();
   await expect(row.getByText(/Đã tải ·/)).toBeVisible({ timeout: 90_000 });
   await page.evaluate(() => navigator.serviceWorker.ready);
 

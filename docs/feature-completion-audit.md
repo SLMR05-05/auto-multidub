@@ -98,7 +98,7 @@ Hệ thống đã có **phần lõi nghiệp vụ backend tương đối tốt**
 | **AUTH-05** | P1 | ❌ | `favoriteStore.ts:9-24` chỉ mảng RAM; không có bảng `user_favorites` | Favorites mất khi reload, không đồng bộ tài khoản | Bảng `user_favorites` + API + optimistic sync |
 | **AUTH-06** | P1 | ❌ | `PlaybackLog.java:15-65`, `Device.java:13-40` không có `userId` | Không gắn lịch sử nghe/thiết bị với tài khoản (FR-AUTH-07) | Thêm `user_id` nullable; backfill khi login; API `/user/history` |
 | **AUTH-07** | P1 | ❌ | Không có endpoint `DELETE /api/v1/user/account` | Không đáp ứng NFR-PRV-03 | Soft-delete + anonymize + revoke token + xóa dữ liệu thiết bị |
-| **AUTH-08** | P0 | ❌ | Không có `src/middleware.ts`; không có `src/app/(auth)`; `(visitor)/layout.tsx` không guard | Visitor routes công khai, không redirect login; thiếu trang login/register/forgot | Route group `(auth)`, middleware cookie, `AuthProvider`, callbackUrl |
+| **AUTH-08** | P0 | ✅ | `frontend/src/middleware.ts` gate `/profile` (dữ liệu tài khoản) + CMS bằng cookie `refresh_token`; guest xem tự do các trang còn lại; `(auth)/login` tôn trọng `callbackUrl` | Đã có route guard + trang login/register | Hoàn tất |
 | **AUTH-09** | P2 | ⚠️ | `AdminUserController.java:25-42`; `CmsUserService.java:54-60` chặn role `USER` | CMS không khóa/mở khóa được du khách; không search/filter | Endpoint lock/unlock + list filter; UI quản lý cả USER |
 | **AUTH-10** | P1 | ⚠️ | `cms.ts:5-27` lưu JWT trong `sessionStorage`; không có inactivity timeout | Rủi ro XSS; phiên CMS không tự hết hạn theo FR-CMS-01 | Chuyển sang HttpOnly cookie + access token ngắn; idle timeout |
 
@@ -162,7 +162,7 @@ Hệ thống đã có **phần lõi nghiệp vụ backend tương đối tốt**
 | **PLAT-01** | P1 | ❌ | `application.yml` dùng `ddl-auto: update`; không có Flyway | Không quản lý schema, rủi ro production | Flyway baseline + `validate` |
 | **PLAT-02** | P2 | ❌ | Không có rate limiter | Login/refresh/assistant có thể bị abuse | Bucket4j + Caffeine + 429 |
 | **PLAT-03** | P2 | ❌ | `StorageService` lưu filesystem local | Không scale ngang, mất file khi redeploy | S3/R2 + signed URL + migration |
-| **PLAT-04** | P1 | ✅ | Backend 32 tests; Playwright 12 test (`auth`, `assistant`, `cms-admin`, `offline`, `poi-creation`) | Đã bổ sung integration + e2e | Hoàn tất |
+| **PLAT-04** | P1 | ✅ | Backend 33 tests pass; Playwright 17 test (`a11y-audit`, `assistant`, `auth`, `cms-admin`, `offline`, `poi-creation`, `ui-sweep` 26 routes) | Đã bổ sung integration + e2e | Hoàn tất |
 | **PLAT-05** | P3 | ✅ | `README.md` mô tả đúng CMS Next.js, Flyway/rate limit/refresh token, heatmap filter | Đã đồng bộ tài liệu | Hoàn tất |
 | **PLAT-06** | P3 | ✅ | `pom.xml` `webp-imageio`; `MediaService.compressImage` outputFormat theo đuôi; test `webpUploadIsResizedByThumbnailatorPlugin` | WebP đã resize/nén | Hoàn tất |
 | **PLAT-07** | P2 | ❌ | Không có metrics/tracing/Sentry | Khó vận hành | Actuator + Micrometer + structured log |
@@ -705,7 +705,7 @@ SSE stream token (optional) + final message + audioUrl
 
 ### 6.3 Checklist nghiệm thu tổng thể
 
-- [x] Tất cả route visitor yêu cầu login (trừ guest preview được cấu hình). `frontend/src/middleware.ts` chặn mọi route ngoài `/login`, `/register`, `/q`, `/forgot-password`, `/reset-password` khi thiếu cookie `refresh_token`.
+- [x] Guest xem được mọi trang visitor; chỉ trang lưu dữ liệu tài khoản (`/profile`: hồ sơ, liên kết, yêu thích đồng bộ, lịch sử nghe/tour) mới bắt buộc login. `frontend/src/middleware.ts` gate `/profile` + toàn bộ `/cms/**` (trừ `/cms/login`) bằng cookie `refresh_token`, còn lại public cho guest. Đã có e2e `guest can browse app pages but profile requires login` + `poi and qr guest previews stay public` trong `e2e/auth.spec.ts`.
 - [x] Không còn `alert()` cho hành động nghiệp vụ; không còn `setTimeout` giả lập.
 - [x] Không còn `scanCount: 0`, `auditLogs = []`, device ID hardcode. `QrResponse.scanCount` tính từ playback log; `getDeviceId` fallback random.
 - [x] Mọi thao tác CMS ghi audit log. Bổ sung audit cho LANGUAGE, SYSTEM_SETTING, DEVICE, IMPORT_TRANSLATIONS.

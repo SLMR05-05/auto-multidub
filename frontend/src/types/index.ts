@@ -133,6 +133,7 @@ export interface ConversationMessage {
   inputType: 'VOICE' | 'TEXT';
   content: string;
   audioUrl?: string;
+  spoken?: boolean;
   createdAt: string;
 }
 

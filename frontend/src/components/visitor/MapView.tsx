@@ -1,6 +1,5 @@
 'use client';
 
-import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { Poi } from '@/types';
@@ -8,26 +7,30 @@ import { usePlayerStore } from '@/stores/playerStore';
 import { useSettingsStore, GpsMode } from '@/stores/settingsStore';
 import { GeofenceEngine, GeofenceEvent } from '@/utils/geofenceEngine';
 import type { VisitorLeafletMapProps } from './VisitorLeafletMap';
+import { useVisitorI18n } from '@/hooks/useVisitorI18n';
+
+function MapLoading() {
+  const { t } = useVisitorI18n();
+  return (
+    <div className="w-full h-[calc(100vh-4rem)] md:h-full bg-slate-900 flex flex-col items-center justify-center text-white space-y-3">
+      <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+      <p className="text-xs text-white/60">{t('mapLoading')}</p>
+    </div>
+  );
+}
 
 // Dynamically import Leaflet with SSR disabled
 const VisitorLeafletMap = dynamic<VisitorLeafletMapProps>(
   () => import('./VisitorLeafletMap'),
   {
     ssr: false,
-    loading: function LoadingMap() {
-      const t = useVisitorTranslation();
-      return (
-      <div className="w-full h-[calc(100vh-4rem)] md:h-full bg-slate-900 flex flex-col items-center justify-center text-white space-y-3">
-        <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-xs text-white/60">{t('Đang khởi tạo bản đồ số Quận 4…')}</p>
-      </div>
-      );
-    },
+    loading: () => <MapLoading />,
   }
 );
 
 interface MapViewProps {
   pois: Poi[];
+  totalPois?: number;
   onSelectPoi: (poi: Poi) => void;
   selectedPoi: Poi | null;
   onPlayPoi: (poi: Poi) => void;
@@ -44,10 +47,9 @@ function gpsWatchOptions(mode: GpsMode): PositionOptions {
   }
 }
 
-export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: MapViewProps) {
-  const t = useVisitorTranslation();
-  const playPoi = usePlayerStore(state => state.playPoi);
-  const isCooldown = usePlayerStore(state => state.isCooldown);
+export default function MapView({ pois, totalPois, onSelectPoi, selectedPoi, onPlayPoi }: MapViewProps) {
+  const { t } = useVisitorI18n();
+  const { playPoi, isCooldown } = usePlayerStore();
   const autoPlayEnabled = useSettingsStore((s) => s.autoPlay);
   const radiusMultiplier = useSettingsStore((s) => s.radiusMultiplier);
   const gpsMode = useSettingsStore((s) => s.gpsMode);
@@ -114,10 +116,12 @@ export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: M
           const ctx = new AudioCtx();
           ctx.resume().then(() => ctx.close());
         }
-        if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
       }
       setAudioUnlocked(true);
-      setToastMessage(t("Đã mở khóa tự động phát âm thanh khi đến gần di tích!"));
+      setToastMessage(t('mapUnlockedToast'));
       setTimeout(() => setToastMessage(null), 3000);
     } catch {
       setAudioUnlocked(true);
@@ -147,7 +151,7 @@ export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: M
 
         try {
           playPoi(targetPoi, false, 'GPS');
-          setToastMessage(t("Đã vào vùng: {0}. Đang tự động thuyết minh…", targetPoi.name));
+          setToastMessage(t('mapEnteredZoneToast', { name: targetPoi.name }));
           setTimeout(() => setToastMessage(null), 4000);
         } catch (err) {
           console.warn('[Geofence] Failed to auto-play audio:', err);
@@ -239,6 +243,7 @@ export default function MapView({ pois, onSelectPoi, selectedPoi, onPlayPoi }: M
     <div className="relative w-full h-full">
       <VisitorLeafletMap
         pois={scaledPois}
+        totalPois={totalPois}
         selectedPoi={selectedPoi}
         onSelectPoi={onSelectPoi}
         onPlayPoi={onPlayPoi}

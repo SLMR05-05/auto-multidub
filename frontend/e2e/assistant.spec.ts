@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 async function registerVisitor(page: any) {
   const email = `v+${Date.now()}@e2e.local`;
   await page.goto('/register');
-  await page.locator('input[placeholder="Họ và tên"]').fill('Visitor E2E');
+  await page.getByLabel('Họ và tên').fill('Visitor E2E');
   await page.locator('input[type=email]').fill(email);
   await page.locator('input[type=password]').fill('Password123');
   await page.getByRole('button', { name: 'Tạo tài khoản' }).click();
@@ -23,7 +23,7 @@ test('settings page loads', async ({ page }) => {
   await page.route('https://unpkg.com/**', (route) => route.fulfill({ body: '' }));
   await registerVisitor(page);
   await page.goto('/settings');
-  await expect(page.getByText('Cài đặt hệ thống')).toBeVisible();
+  await expect(page.getByText('Cài đặt trải nghiệm')).toBeVisible();
 });
 
 test('offline page loads', async ({ page }) => {

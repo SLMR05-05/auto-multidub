@@ -27,7 +27,7 @@ test('CMS language create, toggle and delete persist through the API', async ({ 
 
   const row = page.locator('tr', { hasText: name });
   await expect(row).toBeVisible();
-  await row.getByRole('button').first().click();
+  await row.getByRole('switch').click();
   await expect(row.getByText('Tạm ẩn', { exact: true })).toBeVisible();
 
   page.once('dialog', (dialog) => dialog.accept());

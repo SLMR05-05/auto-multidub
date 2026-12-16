@@ -1,6 +1,5 @@
 'use client';
 
-import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
 import { VisitorCatalogContent } from '@/components/visitor/VisitorCatalog';
 import type { VisitorCatalog } from '@/services/visitorCatalog';
 import { Compass, Clock, MapPin, ChevronRight, Play, Route } from 'lucide-react';
@@ -8,14 +7,15 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePlayerStore } from '@/stores/playerStore';
 import TourRouteMap from '@/components/visitor/TourRouteMap';
+import { useVisitorI18n } from '@/hooks/useVisitorI18n';
 
 export default function ToursPage() {
   return <VisitorCatalogContent>{(catalog) => <ToursPageContent {...catalog} />}</VisitorCatalogContent>;
 }
 
 function ToursPageContent({ tours }: VisitorCatalog) {
-  const t = useVisitorTranslation();
-  const playPoi = usePlayerStore(state => state.playPoi);
+  const { t } = useVisitorI18n();
+  const { playPoi } = usePlayerStore();
   const [routeTourId, setRouteTourId] = useState<number | null>(null);
   const routeTour = tours.find((tour) => tour.id === routeTourId) ?? null;
 
@@ -26,19 +26,19 @@ function ToursPageContent({ tours }: VisitorCatalog) {
           <div className="max-w-2xl">
             <p className="eyebrow">
               <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-              {t("Hành trình khám phá trọn vẹn")}
+              {t('toursKicker')}
             </p>
             <h1 className="mt-2 font-display text-[2rem] font-semibold leading-[1.1] tracking-tight text-slate-900 md:text-[2.75rem]">
-              {t("Tuyến tour theo chủ đề")}
+              {t('toursTitle')}
             </h1>
             <p className="page-lede mt-2 max-w-xl">
-              {t("Lộ trình nối tuyến tối ưu, thuyết minh GPS tự động lần lượt qua từng trạm dừng.")}
+              {t('toursLede')}
             </p>
           </div>
 
           <span className="chip">
             <Route className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-            <strong className="text-slate-900">{tours.length}</strong> {t("tuyến sẵn sàng")}
+            {t('toursReady', { n: tours.length })}
           </span>
         </header>
 
@@ -71,17 +71,17 @@ function ToursPageContent({ tours }: VisitorCatalog) {
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0d1f1a]/90 via-[#0d1f1a]/20 to-transparent" />
 
                     <span className="absolute left-3 top-3 rounded-full bg-emerald-300 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0d1f1a]">
-                      {t("Tour chủ đề")}
+                      {t('toursTheme')}
                     </span>
 
                     <div className="absolute bottom-3 left-4 right-4">
                       <div className="mb-1 flex flex-wrap items-center gap-3 text-[12px] font-semibold text-emerald-200">
                         <span className="flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> {stopCount} {t("trạm dừng")}
+                          <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> {t('toursStops', { n: stopCount })}
                         </span>
                         {tour.estimatedMinutes ? (
                           <span className="flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {tour.estimatedMinutes} {t("phút")}
+                            <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {t('toursMinutes', { n: tour.estimatedMinutes })}
                           </span>
                         ) : null}
                       </div>
@@ -93,8 +93,8 @@ function ToursPageContent({ tours }: VisitorCatalog) {
                     <p className="mb-4 line-clamp-2 text-[13px] leading-relaxed text-slate-600">{tour.description}</p>
 
                     <div className="mb-3 flex items-center justify-between text-[12px] font-bold uppercase tracking-[0.12em] text-slate-500">
-                      <span>{t("Lộ trình")}</span>
-                      <span className="font-semibold normal-case tracking-normal text-emerald-700">{t("Tự động nối tuyến")}</span>
+                      <span>{t('toursRoute')}</span>
+                      <span className="font-semibold normal-case tracking-normal text-emerald-700">{t('toursAutoLink')}</span>
                     </div>
 
                     <ol className="relative mb-5 space-y-1.5 before:absolute before:bottom-3 before:left-3 before:top-3 before:w-px before:bg-slate-200">
@@ -111,15 +111,15 @@ function ToursPageContent({ tours }: VisitorCatalog) {
                               {item.poi.name}
                             </span>
                             <span className="block text-[12px] text-slate-500">
-                              {item.poi.ward?.name} {t("· Bán kính")} {item.poi.radiusMeters}m
+                              {t('toursStopRadius', { ward: item.poi.ward?.name ?? t('district4'), n: item.poi.radiusMeters })}
                             </span>
                           </span>
                           <button
                             type="button"
                             onClick={() => playPoi(item.poi, true)}
                             className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-700 hover:text-white"
-                            title={t("Nghe điểm này")}
-                            aria-label={t("Nghe thuyết minh") + ' ' + item.poi.name}
+                            title={t('commonPlayThis')}
+                            aria-label={t('toursPlayAria', { name: item.poi.name })}
                           >
                             <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                           </button>
@@ -133,13 +133,13 @@ function ToursPageContent({ tours }: VisitorCatalog) {
                         onClick={() => setRouteTourId(tour.id)}
                         className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-emerald-200 px-3 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-50"
                       >
-                        <Route className="h-4 w-4" aria-hidden="true" /> {t("Lộ trình")}
+                        <Route className="h-4 w-4" aria-hidden="true" /> {t('toursRoute')}
                       </button>
                       <Link
                         href={`/poi/${firstPoiId || 1}`}
                         className="flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 text-xs font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-800 active:translate-y-0"
                       >
-                        {t("Bắt đầu tour")}
+                        {t('toursStart')}
                         <ChevronRight className="h-4 w-4" aria-hidden="true" />
                       </Link>
                     </div>
@@ -153,12 +153,12 @@ function ToursPageContent({ tours }: VisitorCatalog) {
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-500">
               <Route className="h-7 w-7" aria-hidden="true" />
             </span>
-            <h2 className="mt-4 text-lg font-bold text-slate-900">{t("Chưa có tuyến tour nào")}</h2>
+            <h2 className="mt-4 text-lg font-bold text-slate-900">{t('toursEmptyTitle')}</h2>
             <p className="mt-1 text-sm text-slate-500">
-              {t("Khám phá bản đồ để nghe thuyết minh tại từng điểm tham quan.")}
+              {t('toursEmptyDesc')}
             </p>
             <Link href="/" className="btn-primary mt-5">
-              {t("Mở bản đồ")} <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              {t('toursOpenMap')} <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         )}

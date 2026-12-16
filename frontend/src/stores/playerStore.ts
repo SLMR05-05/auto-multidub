@@ -670,4 +670,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       if (details.seekTime != null) get().seek(details.seekTime);
     });
   }
+
+  // Language switch invalidates the loaded POI data/audio; stop stale playback.
+  useLanguageStore.subscribe((state, previous) => {
+    if (state.currentLang !== previous.currentLang && get().currentPoi) {
+      get().stop();
+    }
+  });
 });

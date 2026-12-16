@@ -86,7 +86,7 @@ test('map, multilingual media, Ready, Tour/QR, bulk publication and offline pack
   // Media changes invalidate Ready, so recheck before central publication.
   await page.getByRole('button', { name: 'Lưu và đánh dấu Ready', exact: true }).click();
   await expect(page.getByText(/Sẵn sàng duyệt · #/)).toBeVisible();
-  await page.getByRole('link', { name: 'Xuất bản & gói offline', exact: true }).click();
+  await page.locator('#poi-editor-form').getByRole('link', { name: 'Xuất bản & gói offline', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: `Chọn ${name}`, exact: true })).toBeChecked();
   await page.getByRole('button', { name: 'Xuất bản 1 POI đã chọn', exact: true }).click();
   await expect(page.getByText(/Số POI được xuất bản: 1/)).toBeVisible();

@@ -56,7 +56,7 @@ export default function CmsLanguagesPage() {
   }
 
   async function handleToggle(lang: Language) {
-    if (lang.isDefault) return;
+    if (lang.isDefault && lang.isActive) return;
     try {
       await toggleCmsLanguage(lang.id, !lang.isActive);
       await load();
@@ -92,7 +92,7 @@ export default function CmsLanguagesPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6 max-w-full">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
@@ -110,12 +110,6 @@ export default function CmsLanguagesPage() {
         </button>
       </div>
 
-      <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-start gap-3 text-xs text-emerald-900">
-        <Sparkles className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-        <div>
-          <span className="font-bold">Cơ chế quản lý động:</span> Admin có thể Bật hoặc Tắt một ngôn ngữ. Khi Tắt, ngôn ngữ đó sẽ tự động ẩn khỏi giao diện chọn của du khách. <strong>Tiếng Việt (vi)</strong> là ngôn ngữ gốc bắt buộc và không thể bị tắt.
-        </div>
-      </div>
 
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {loading && <p role="status">Đang tải ngôn ngữ…</p>}
@@ -142,9 +136,9 @@ export default function CmsLanguagesPage() {
                 <td className="py-3.5 px-4 text-slate-600">{lang.name}</td>
                 <td className="py-3.5 px-4 font-mono text-slate-500">{lang.localeTts}</td>
                 <td className="py-3.5 px-4">
-                  <button onClick={() => void handleToggle(lang)} disabled={lang.isDefault}
+                  <button onClick={() => void handleToggle(lang)} disabled={lang.isDefault && lang.isActive}
                     role="switch" aria-checked={lang.isActive} aria-label={`Bật ngôn ngữ ${lang.nativeName}`}
-                    className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${lang.isActive ? 'bg-emerald-600 justify-end' : 'bg-slate-300 justify-start'} ${lang.isDefault ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
+                    className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors ${lang.isActive ? 'bg-emerald-600 justify-end' : 'bg-slate-300 justify-start'} ${lang.isDefault && lang.isActive ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
                     <div className="w-4 h-4 rounded-full bg-white shadow-md"></div>
                   </button>
                   <span className={`ml-2 text-[12px] font-semibold ${lang.isActive ? 'text-emerald-700' : 'text-slate-500'}`}>

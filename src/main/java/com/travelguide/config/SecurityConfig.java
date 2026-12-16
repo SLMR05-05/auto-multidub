@@ -78,7 +78,7 @@ public class SecurityConfig {
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource(
-            @Value("${app.cors.allowed-origins:http://localhost:3000,http://localhost:5173,https://*.vercel.app}") String origins) {
+            @Value("${app.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173,https://*.vercel.app}") String origins) {
         CorsConfiguration configuration = new CorsConfiguration();
         List<String> list = Arrays.stream(origins.split(","))
                 .map(String::trim)

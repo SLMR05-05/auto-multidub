@@ -1,6 +1,33 @@
 import { create } from 'zustand';
 import { Language } from '@/types';
 import { listPublicLanguages } from '@/services/cmsLanguages';
+import { VISITOR_LOCALE_META } from '@/lib/i18n';
+
+const DEFAULT_LANGUAGE_ORDER = ['vi', 'en', 'zh-CN', 'th', 'hi', 'ko', 'ja'] as const;
+const DEFAULT_LOCALE_TTS: Record<string, string> = {
+  vi: 'vi-VN',
+  en: 'en-US',
+  'zh-CN': 'zh-CN',
+  th: 'th-TH',
+  hi: 'hi-IN',
+  ko: 'ko-KR',
+  ja: 'ja-JP',
+};
+
+// Keep a built-in list so language selectors stay usable before/without the API.
+export const DEFAULT_VISITOR_LANGUAGES: Language[] = DEFAULT_LANGUAGE_ORDER.map((code, index) => {
+  const meta = VISITOR_LOCALE_META[code];
+  return {
+    id: index + 1,
+    code,
+    name: meta.name,
+    nativeName: meta.nativeName,
+    localeTts: DEFAULT_LOCALE_TTS[code],
+    isActive: true,
+    isDefault: code === 'vi',
+    orderIndex: index + 1,
+  };
+});
 
 interface LanguageState {
   currentLang: string;
@@ -12,20 +39,28 @@ interface LanguageState {
 
 export const useLanguageStore = create<LanguageState>((set, get) => ({
   currentLang: 'vi',
-  languages: [],
+  languages: DEFAULT_VISITOR_LANGUAGES,
   loadLanguages: async () => {
     try {
-      const saved = localStorage.getItem('seminar.visitor.lang');
-      if (saved) set({ currentLang: saved });
-    } catch { /* Storage is optional. */ }
-    try {
-      const languages = await listPublicLanguages();
+      const rawLanguages = await listPublicLanguages();
+      const languages = rawLanguages.map((item) => {
+        const meta = VISITOR_LOCALE_META[item.code];
+        return meta ? { ...item, name: meta.name, nativeName: meta.nativeName } : item;
+      });
+      if (languages.length === 0) return;
+      set({ languages });
       const current = get().currentLang;
-      const active = languages.filter(l => l.isActive);
-      const selected = active.find(l => l.code === current) ?? active.find(l => l.code === 'vi') ?? active.find(l => l.isDefault) ?? active[0];
-      set({ languages, currentLang: selected?.code ?? get().currentLang });
+      if (!languages.some((l) => l.code === current && l.isActive)) {
+        const fallback = languages.find((l) => l.code === 'vi' && l.isActive)
+          ?? languages.find((l) => l.code === 'en' && l.isActive)
+          ?? languages.find((l) => l.isActive);
+        if (fallback) {
+          set({ currentLang: fallback.code });
+          if (typeof window !== 'undefined') localStorage.setItem('seminar.visitor.lang', fallback.code);
+        }
+      }
     } catch {
-      // Keep the UI usable even if the language endpoint is unavailable.
+      // Keep the built-in language list so the UI stays usable if the endpoint is unavailable.
     }
   },
 
@@ -33,11 +68,12 @@ export const useLanguageStore = create<LanguageState>((set, get) => ({
     const found = get().languages.find((l) => l.code === code && l.isActive);
     if (found) {
       set({ currentLang: code });
-      try { localStorage.setItem('seminar.visitor.lang', code); } catch { /* private mode */ }
+      if (typeof window !== 'undefined') localStorage.setItem('seminar.visitor.lang', code);
     }
   },
 
   getActiveLanguages: () => {
-    return get().languages.filter((l) => l.isActive);
+    const active = get().languages.filter((l) => l.isActive);
+    return active.length > 0 ? active : DEFAULT_VISITOR_LANGUAGES;
   },
 }));

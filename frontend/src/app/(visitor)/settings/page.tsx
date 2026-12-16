@@ -1,18 +1,18 @@
 'use client';
 
-import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
 import { useEffect, useState } from 'react';
 import { useLanguageStore } from '@/stores/languageStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { usePlayerStore } from '@/stores/playerStore';
 import { getDeviceId } from '@/stores/playerStore';
 import { apiUrl } from '@/services/api';
+import { useVisitorI18n } from '@/hooks/useVisitorI18n';
 import {
   Settings, Globe, Shield, RefreshCw, Trash2, Check, Sliders, Gauge,
 } from 'lucide-react';
 
 export default function VisitorSettingsPage() {
-  const t = useVisitorTranslation();
+  const { t } = useVisitorI18n();
   const { currentLang, setLanguage, getActiveLanguages } = useLanguageStore();
   const languages = getActiveLanguages();
   const settings = useSettingsStore();
@@ -38,7 +38,7 @@ export default function VisitorSettingsPage() {
   }
 
   async function handleDeleteData() {
-    if (!confirm(t("Xóa toàn bộ dữ liệu ẩn danh?"))) return;
+    if (!confirm(t('settingsConfirmDelete'))) return;
     try {
       await fetch(apiUrl(`/api/v1/app/devices/${encodeURIComponent(deviceId)}/data`), { method: 'DELETE' });
     } catch { /* ignore */ }
@@ -46,7 +46,7 @@ export default function VisitorSettingsPage() {
     localStorage.removeItem('seminar.favorites');
     localStorage.removeItem('seminar.cooldowns');
     localStorage.removeItem('seminar.offline.downloaded');
-    setStatus(t("Đã xóa toàn bộ dữ liệu ẩn danh khỏi thiết bị."));
+    setStatus(t('settingsDeletedStatus'));
   }
 
   async function handleConsentChange(value: boolean) {
@@ -66,22 +66,22 @@ export default function VisitorSettingsPage() {
         <header className="rise-in mb-6 max-w-2xl">
           <p className="eyebrow">
             <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-            {t("Cá nhân hóa trải nghiệm")}
+            {t('settingsKicker')}
           </p>
           <h1 className="mt-2 font-display text-[2rem] font-semibold leading-[1.1] tracking-tight text-slate-900 md:text-[2.6rem]">
-            {t("Cài đặt trải nghiệm")}
+            {t('settingsTitle')}
           </h1>
           <p className="page-lede mt-2">
-            {t("Điều chỉnh ngôn ngữ, tốc độ đọc và độ nhạy GPS. Mọi cài đặt chỉ lưu trên thiết bị này.")}
+            {t('settingsLede')}
           </p>
         </header>
 
         <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2">
           <section className="surface-card space-y-6 p-5 md:p-6" aria-labelledby="settings-language">
             <div>
-              <p className="section-kicker">{t("Giọng đọc")}</p>
+              <p className="section-kicker">{t('settingsVoiceKicker')}</p>
               <h2 id="settings-language" className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900">
-                <Globe className="h-4 w-4 text-emerald-700" aria-hidden="true" /> {t("Ngôn ngữ & tốc độ")}
+                <Globe className="h-4 w-4 text-emerald-700" aria-hidden="true" /> {t('settingsLangTitle')}
               </h2>
             </div>
 
@@ -113,7 +113,7 @@ export default function VisitorSettingsPage() {
             <div className="border-t border-slate-100 pt-4">
               <div className="mb-2 flex items-center justify-between">
                 <label htmlFor="tts-speed" className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                  <Gauge className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" /> {t("Tốc độ đọc")}
+                  <Gauge className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" /> {t('settingsSpeed')}
                 </label>
                 <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-extrabold text-emerald-800">
                   {settings.ttsSpeed.toFixed(1)}×
@@ -134,51 +134,51 @@ export default function VisitorSettingsPage() {
 
           <section className="surface-card space-y-4 p-5 md:p-6" aria-labelledby="settings-gps">
             <div>
-              <p className="section-kicker">{t("Định vị")}</p>
+              <p className="section-kicker">{t('settingsGpsKicker')}</p>
               <h2 id="settings-gps" className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900">
-                <Sliders className="h-4 w-4 text-emerald-700" aria-hidden="true" /> {t("GPS & vùng kích hoạt")}
+                <Sliders className="h-4 w-4 text-emerald-700" aria-hidden="true" /> {t('settingsGpsTitle')}
               </h2>
             </div>
 
             <div>
-              <label htmlFor="gps-mode" className="field-label">{t("Độ nhạy GPS")}</label>
+              <label htmlFor="gps-mode" className="field-label">{t('settingsGpsSensitivity')}</label>
               <select
                 id="gps-mode"
                 value={settings.gpsMode}
                 onChange={(e) => settings.setGpsMode(e.target.value as 'SAVER' | 'BALANCED' | 'ACCURATE')}
                 className="field"
               >
-                <option value="SAVER">{t("Tiết kiệm pin (15 giây, 80m)")}</option>
-                <option value="BALANCED">{t("Cân bằng (5 giây, 50m)")}</option>
-                <option value="ACCURATE">{t("Chính xác cao (2 giây, 30m)")}</option>
+                <option value="SAVER">{t('settingsGpsSaver')}</option>
+                <option value="BALANCED">{t('settingsGpsBalanced')}</option>
+                <option value="ACCURATE">{t('settingsGpsAccurate')}</option>
               </select>
             </div>
 
             <div>
-              <label htmlFor="radius-multiplier" className="field-label">{t("Hệ số bán kính")}</label>
+              <label htmlFor="radius-multiplier" className="field-label">{t('settingsRadiusMultiplier')}</label>
               <select
                 id="radius-multiplier"
                 value={settings.radiusMultiplier}
                 onChange={(e) => settings.setRadiusMultiplier(parseFloat(e.target.value))}
                 className="field"
               >
-                <option value={0.5}>{t("×0.5 — kích hoạt sát điểm")}</option>
-                <option value={1.0}>{t("×1.0 — mặc định")}</option>
-                <option value={1.5}>{t("×1.5 — kích hoạt sớm")}</option>
+                <option value={0.5}>{t('settingsMultiplier05')}</option>
+                <option value={1.0}>{t('settingsMultiplier10')}</option>
+                <option value={1.5}>{t('settingsMultiplier15')}</option>
               </select>
             </div>
 
             <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5">
               <div>
-                <p className="text-xs font-bold text-slate-800">{t("Tự động phát")}</p>
-                <p className="mt-0.5 text-[12px] text-slate-500">{t("Phát thuyết minh khi bước vào bán kính")}</p>
+                <p className="text-xs font-bold text-slate-800">{t('settingsAutoPlay')}</p>
+                <p className="mt-0.5 text-[12px] text-slate-500">{t('settingsAutoPlayDesc')}</p>
               </div>
               <button
                 type="button"
                 onClick={() => settings.setAutoPlay(!settings.autoPlay)}
                 role="switch"
                 aria-checked={settings.autoPlay}
-                aria-label={t("Tự động phát khi đến gần")}
+                aria-label={t('settingsAutoPlayAria')}
                 className={`flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${
                   settings.autoPlay ? 'justify-end bg-emerald-700' : 'justify-start bg-slate-300'
                 }`}
@@ -190,23 +190,23 @@ export default function VisitorSettingsPage() {
 
           <section className="surface-card space-y-4 p-5 md:col-span-2 md:p-6" aria-labelledby="settings-privacy">
             <div>
-              <p className="section-kicker">{t("Riêng tư")}</p>
+              <p className="section-kicker">{t('settingsPrivacyKicker')}</p>
               <h2 id="settings-privacy" className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900">
-                <Shield className="h-4 w-4 text-emerald-700" aria-hidden="true" /> {t("Quyền riêng tư & mã ẩn danh")}
+                <Shield className="h-4 w-4 text-emerald-700" aria-hidden="true" /> {t('settingsPrivacyTitle')}
               </h2>
             </div>
 
             <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5">
               <div>
-                <p className="text-xs font-bold text-slate-800">{t("Gửi vị trí ẩn danh")}</p>
-                <p className="mt-0.5 text-[12px] text-slate-500">{t("Giúp cải thiện chất lượng điểm thuyết minh")}</p>
+                <p className="text-xs font-bold text-slate-800">{t('settingsAnalytics')}</p>
+                <p className="mt-0.5 text-[12px] text-slate-500">{t('settingsAnalyticsDesc')}</p>
               </div>
               <button
                 type="button"
                 onClick={() => void handleConsentChange(!settings.analyticsConsent)}
                 role="switch"
                 aria-checked={settings.analyticsConsent}
-                aria-label={t("Gửi vị trí ẩn danh")}
+                aria-label={t('settingsAnalyticsAria')}
                 className={`flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${
                   settings.analyticsConsent ? 'justify-end bg-emerald-700' : 'justify-start bg-slate-300'
                 }`}
@@ -217,21 +217,21 @@ export default function VisitorSettingsPage() {
 
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs text-slate-600">
               <span className="mb-1 block font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
-                {t("Mã thiết bị ẩn danh")}
+                {t('settingsDeviceId')}
               </span>
               <span className="break-all">{deviceId}</span>
             </div>
 
             <div className="flex flex-col gap-2 pt-1 sm:flex-row">
               <button type="button" onClick={() => void handleResetDeviceId()} className="btn-secondary flex-1">
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> {t("Đổi mã mới")}
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> {t('settingsNewId')}
               </button>
               <button
                 type="button"
                 onClick={() => void handleDeleteData()}
                 className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-100"
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> {t("Xóa dữ liệu của tôi")}
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> {t('settingsDeleteData')}
               </button>
             </div>
             {status && <p role="status" className="text-xs font-medium text-emerald-700">{status}</p>}

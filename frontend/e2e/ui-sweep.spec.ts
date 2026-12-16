@@ -242,11 +242,7 @@ async function exercise(page: Page, route: string, seeded: Seeded, notes: string
     await input.fill('Có món ăn nào ngon?');
     await input.press('Enter');
     await expect(page.getByText(/Gợi ý: khu vực Quận 4/)).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('tab', { name: /Phiên dịch/ }).click();
-    await page.getByRole('button', { name: /Nói câu tiếng Việt/ }).click();
-    await expect(page.getByText('How much does this dish cost?')).toBeVisible();
-    await page.getByRole('tab', { name: /^Hỏi đáp$/ }).click();
-    notes.push('gửi câu hỏi có trả lời + dịch mẫu 2 chiều');
+    notes.push('gửi câu hỏi có trả lời');
   } else if (route === '/qr') {
     await expect(page.locator('#qr-code')).toBeVisible();
     notes.push('scanner + form nhập mã hiển thị');

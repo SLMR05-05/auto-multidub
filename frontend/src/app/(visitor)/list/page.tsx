@@ -1,6 +1,5 @@
 'use client';
 
-import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
 import { useEffect, useState } from 'react';
 import { VisitorCatalogContent } from '@/components/visitor/VisitorCatalog';
 import type { VisitorCatalog } from '@/services/visitorCatalog';
@@ -21,6 +20,7 @@ import Link from 'next/link';
 import { usePlayerStore } from '@/stores/playerStore';
 import { useFavoriteStore } from '@/stores/favoriteStore';
 import { formatDistance, haversineMeters } from '@/lib/geo';
+import { useVisitorI18n } from '@/hooks/useVisitorI18n';
 
 const PLACEHOLDER = '/images/poi-placeholder.svg';
 
@@ -29,7 +29,7 @@ export default function PoiListPage() {
 }
 
 function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
-  const t = useVisitorTranslation();
+  const { t } = useVisitorI18n();
   const [search, setSearch] = useState('');
   const [selectedWard, setSelectedWard] = useState<number | 'ALL'>('ALL');
   const [selectedTour, setSelectedTour] = useState<number | 'ALL'>('ALL');
@@ -37,7 +37,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [position, setPosition] = useState<{ lat: number; lng: number } | null>(null);
 
-  const playPoi = usePlayerStore(state => state.playPoi);
+  const { playPoi } = usePlayerStore();
   const { isFavorite, toggleFavorite } = useFavoriteStore();
 
   useEffect(() => {
@@ -86,32 +86,32 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
           <div className="max-w-2xl">
             <p className="eyebrow">
               <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-              {t("Khám phá văn hóa & lịch sử Quận 4")}
+              {t('listKicker')}
             </p>
             <h1 className="mt-2 font-display text-[2rem] font-semibold leading-[1.1] tracking-tight text-slate-900 md:text-[2.75rem]">
-              {t("Điểm thuyết minh tự động")}
+              {t('listTitle')}
             </h1>
             <p className="page-lede mt-2 max-w-xl">
-              {t("Thuyết minh đa ngôn ngữ kích hoạt theo GPS hoặc mã QR — không cần đăng nhập, chỉ cần bật định vị.")}
+              {t('listLede')}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="chip">
               <MapPin className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-              <strong className="text-slate-900">{pois.length}</strong> {t("điểm")}
+              {t('listPoisChip', { n: pois.length })}
             </span>
             <span className="chip">
               <Landmark className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-              <strong className="text-slate-900">{wards.length}</strong> {t("phường")}
+              {t('listWardsChip', { n: wards.length })}
             </span>
           </div>
         </header>
 
-        <section className="surface-card mb-7 p-3.5 md:p-4" aria-label={t("Bộ lọc điểm tham quan")}>
+        <section className="surface-card mb-7 p-3.5 md:p-4" aria-label={t('listFilterAria')}>
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
             <div className="relative flex-1">
-              <label htmlFor="list-search" className="sr-only">{t("Tìm kiếm theo tên di tích, địa danh, lịch sử")}</label>
+              <label htmlFor="list-search" className="sr-only">{t('listSearchLabel')}</label>
               <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
               <input
                 id="list-search"
@@ -120,7 +120,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                 autoComplete="off"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={t("Tìm điểm di tích, địa danh, món ăn…")}
+                placeholder={t('listSearchPlaceholder')}
                 className="field pl-10"
               />
             </div>
@@ -132,7 +132,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                 className="btn-secondary min-h-[42px] px-3 text-xs"
               >
                 <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                {sortBy === 'DISTANCE' ? t("Khoảng cách") : t("Tên A–Z")}
+                {sortBy === 'DISTANCE' ? t('listSortDistance') : t('listSortName')}
               </button>
 
               <button
@@ -146,7 +146,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                 }`}
               >
                 <Heart className={`h-3.5 w-3.5 ${onlyFavorites ? 'fill-rose-500 text-rose-500' : 'text-slate-500'}`} aria-hidden="true" />
-                {t("Đã thích")}
+                {t('listFavorites')}
               </button>
             </div>
           </div>
@@ -154,7 +154,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
             <span className="mr-1 hidden items-center gap-1 text-[12px] font-bold uppercase tracking-[0.12em] text-slate-500 sm:flex">
               <ListFilter className="h-3.5 w-3.5" aria-hidden="true" />
-              {t("Khu vực")}
+              {t('listArea')}
             </span>
             <button
               type="button"
@@ -165,7 +165,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              {t("Tất cả (")}{pois.length})
+              {t('listAll', { n: pois.length })}
             </button>
             {wards.map((w) => (
               <button
@@ -178,7 +178,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
-                P. {w.name}
+                {t('commonWardPrefix', { name: w.name })}
               </button>
             ))}
           </div>
@@ -186,7 +186,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
           {tours.length > 0 && (
             <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
               <label htmlFor="list-tour-select" className="shrink-0 text-[12px] font-bold uppercase tracking-[0.12em] text-slate-500">
-                {t("Tuyến tour")}
+                {t('listTourRoute')}
               </label>
               <select
                 id="list-tour-select"
@@ -195,7 +195,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                 onChange={(e) => setSelectedTour(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
                 className="field max-w-xs py-1.5 text-xs"
               >
-                <option value="ALL">{t("Tất cả tuyến")}</option>
+                <option value="ALL">{t('listAllTours')}</option>
                 {tours.map((tour) => (
                   <option key={tour.id} value={tour.id}>{tour.name}</option>
                 ))}
@@ -217,7 +217,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                   className="group flex overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-soft transition duration-200 hover:-translate-y-0.5 hover:shadow-lift md:flex-col"
                 >
                   <div className="relative h-auto w-32 shrink-0 overflow-hidden bg-slate-100 sm:w-40 md:h-48 md:w-full">
-                    <Link href={`/poi/${poi.id}`} className="block h-full w-full" aria-label={`Xem ${poi.name}`}>
+                    <Link href={`/poi/${poi.id}`} className="block h-full w-full" aria-label={t('listViewPoiAria', { name: poi.name })}>
                       <img
                         src={mainImage}
                         alt={poi.name}
@@ -229,14 +229,14 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                     </Link>
 
                     <span className="absolute bottom-2 left-2 rounded-md bg-[#12231e]/80 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
-                      {distance == null ? t("Bật GPS để xem khoảng cách") : t("Cách {0}", formatDistance(distance))}
+                      {distance == null ? t('listEnableGps') : t('listDistance', { d: formatDistance(distance) })}
                     </span>
 
                     <button
                       type="button"
                       onClick={() => toggleFavorite(poi.id)}
                       className="absolute right-2.5 top-2.5 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-slate-600 shadow-sm backdrop-blur-sm transition-colors hover:text-rose-500"
-                      aria-label={isFav ? t("Bỏ yêu thích") : t("Lưu vào yêu thích")}
+                      aria-label={isFav ? t('listRemoveFav') : t('listSaveFav')}
                     >
                       <Heart className={`h-4 w-4 ${isFav ? 'fill-rose-500 text-rose-500' : ''}`} aria-hidden="true" />
                     </button>
@@ -245,9 +245,9 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                   <div className="flex min-w-0 flex-1 flex-col justify-between p-4 md:p-5">
                     <div>
                       <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-                        <span className="chip-brand py-0.5">{poi.ward?.name ?? t("Quận 4")}</span>
+                        <span className="chip-brand py-0.5">{poi.ward?.name ?? t('district4')}</span>
                         {poi.busStop && (
-                          <span className="truncate text-[12px] text-slate-500">{t("Trạm")} {poi.busStop.name}</span>
+                          <span className="truncate text-[12px] text-slate-500">{t('commonBusStop', { name: poi.busStop.name })}</span>
                         )}
                       </div>
 
@@ -258,7 +258,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                       </Link>
 
                       <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-slate-500">
-                        {poi.translations?.[0]?.description || t("Điểm tham quan nổi bật tại Quận 4.")}
+                        {poi.translations?.[0]?.description || t('listDefaultDesc')}
                       </p>
                     </div>
 
@@ -275,13 +275,13 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                           className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-800 active:translate-y-0"
                         >
                           <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          {t("Nghe")}
+                          {t('commonListen')}
                         </button>
 
                         <Link
                           href={`/poi/${poi.id}`}
                           className="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900"
-                          aria-label={t("Xem chi tiết") + ' ' + poi.name}
+                          aria-label={t('listViewDetailAria', { name: poi.name })}
                         >
                           <ChevronRight className="h-4 w-4" aria-hidden="true" />
                         </Link>
@@ -297,9 +297,9 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-500">
               <MapPin className="h-7 w-7" aria-hidden="true" />
             </span>
-            <h2 className="mt-4 text-lg font-bold text-slate-900">{t("Không tìm thấy địa điểm nào")}</h2>
+            <h2 className="mt-4 text-lg font-bold text-slate-900">{t('listEmptyTitle')}</h2>
             <p className="mt-1 text-sm text-slate-500">
-              {t("Thử từ khóa khác hoặc bỏ bộ lọc để xem toàn bộ điểm thuyết minh.")}
+              {t('listEmptyDesc')}
             </p>
             {hasFilters && (
               <button
@@ -307,7 +307,7 @@ function PoiListPageContent({ pois, wards, tours }: VisitorCatalog) {
                 onClick={() => { setSearch(''); setSelectedWard('ALL'); setSelectedTour('ALL'); setOnlyFavorites(false); }}
                 className="btn-primary mt-5"
               >
-                {t("Xóa bộ lọc")}
+                {t('commonClearFilters')}
               </button>
             )}
           </div>

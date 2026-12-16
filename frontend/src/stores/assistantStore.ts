@@ -1,7 +1,35 @@
 import { create } from 'zustand';
 import { ConversationMessage } from '@/types';
+import { useLanguageStore } from '@/stores/languageStore';
+import { translateVisitor } from '@/lib/i18n';
 
 const API_ORIGIN = (process.env.NEXT_PUBLIC_API_ORIGIN ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080').replace(/\/+$/, '');
+
+const TTS_LOCALE_FALLBACK: Record<string, string> = {
+  vi: 'vi-VN',
+  en: 'en-US',
+  'zh-CN': 'zh-CN',
+  th: 'th-TH',
+  hi: 'hi-IN',
+  ko: 'ko-KR',
+  ja: 'ja-JP',
+};
+
+function ttsLocaleFor(code?: string): string {
+  if (!code) return 'vi-VN';
+  const language = useLanguageStore.getState().languages.find((item) => item.code === code);
+  return language?.localeTts || TTS_LOCALE_FALLBACK[code] || code;
+}
+
+function findVoice(locale: string): SpeechSynthesisVoice | undefined {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return undefined;
+  const voices = window.speechSynthesis.getVoices();
+  if (voices.length === 0) return undefined;
+  const target = locale.toLowerCase();
+  const base = target.split('-')[0];
+  return voices.find((voice) => voice.lang.toLowerCase() === target)
+    ?? voices.find((voice) => voice.lang.toLowerCase() === base || voice.lang.toLowerCase().startsWith(base + '-'));
+}
 
 interface AssistantState {
   sessionId: number | null;
@@ -12,7 +40,7 @@ interface AssistantState {
 
   startListening: () => void;
   stopListening: () => void;
-  sendMessage: (text: string, currentPoiId?: number, langCode?: string) => Promise<void>;
+  sendMessage: (text: string, currentPoiId?: number, langCode?: string, options?: { speak?: boolean; inputType?: 'TEXT' | 'VOICE' }) => Promise<void>;
   clearConversation: () => Promise<void>;
 }
 
@@ -35,14 +63,18 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
   startListening: () => set({ isListening: true }),
   stopListening: () => set({ isListening: false }),
 
-  sendMessage: async (text: string, currentPoiId?: number, langCode = 'vi') => {
+  sendMessage: async (text: string, currentPoiId?: number, langCode = 'vi', options?: { speak?: boolean; inputType?: 'TEXT' | 'VOICE' }) => {
     if (!text.trim()) return;
+    const speak = options?.speak === true;
+    if (!speak && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
 
     const userMsg: ConversationMessage = {
       id: Date.now(),
       sessionId: get().sessionId ?? 1,
       senderType: 'USER',
-      inputType: 'VOICE',
+      inputType: options?.inputType ?? 'TEXT',
       content: text,
       createdAt: new Date().toISOString(),
     };
@@ -81,10 +113,11 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
           senderType: 'ASSISTANT',
           inputType: 'TEXT',
           content: '',
+          spoken: speak,
           createdAt: new Date().toISOString(),
         }],
         isThinking: false,
-        isSpeaking: true,
+        isSpeaking: speak,
       }));
 
       const reader = res.body?.getReader();
@@ -118,19 +151,22 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
       }
 
       set((state) => ({
-        messages: state.messages.map((m) => m.id === placeholderId ? { ...m, content: fullText || m.content } : m),
-        isSpeaking: true,
+        messages: state.messages.map((m) => m.id === placeholderId ? { ...m, content: fullText || m.content, spoken: speak } : m),
+        isSpeaking: speak,
       }));
 
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window && fullText) {
+      if (speak && typeof window !== 'undefined' && 'speechSynthesis' in window && fullText) {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(fullText);
-        utterance.lang = langCode === 'vi' ? 'vi-VN' : 'en-US';
+        const locale = ttsLocaleFor(langCode);
+        const matchedVoice = findVoice(locale);
+        utterance.lang = matchedVoice?.lang ?? locale;
+        if (matchedVoice) utterance.voice = matchedVoice;
         utterance.onend = () => set({ isSpeaking: false });
         utterance.onerror = () => set({ isSpeaking: false });
         window.speechSynthesis.speak(utterance);
       } else {
-        setTimeout(() => set({ isSpeaking: false }), 2000);
+        set({ isSpeaking: false });
       }
     } catch {
       set((state) => ({
@@ -139,7 +175,7 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
           sessionId: get().sessionId ?? 1,
           senderType: 'ASSISTANT',
           inputType: 'TEXT',
-          content: 'Không kết nối được trợ lý. Vui lòng thử lại.',
+          content: translateVisitor(useLanguageStore.getState().currentLang, 'assistantError'),
           createdAt: new Date().toISOString(),
         }],
         isThinking: false,

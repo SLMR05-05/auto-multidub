@@ -32,8 +32,8 @@ export default function CmsAudioPage() {
   const [uploadPending, setUploadPending] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [uploadNotice, setUploadNotice] = useState('');
-  const [uploadedAudio, setUploadedAudio] = useState<CmsPoiAudio | null>(null);
   const [poiAudios, setPoiAudios] = useState<CmsPoiAudio[]>([]);
+  const [activeTab, setActiveTab] = useState<'audio' | 'tts'>('audio');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -45,17 +45,16 @@ export default function CmsAudioPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setUploadFile(null); setUploadedAudio(null); setPoiAudios([]); setUploadNotice(''); setUploadError('');
+    setUploadFile(null); setPoiAudios([]); setUploadNotice(''); setUploadError('');
     if (uploadPoiId) getCmsPoiEditor(Number(uploadPoiId), controller.signal).then((data) => {
       if (!controller.signal.aborted) {
         setPoiAudios(data.audios);
-        setUploadedAudio(data.audios.find((audio) => audio.languageCode === uploadLanguage) ?? null);
       }
     }).catch((failure) => {
       if (!controller.signal.aborted) setUploadError(failure instanceof Error ? failure.message : 'Không tải được audio.');
     });
     return () => controller.abort();
-  }, [uploadPoiId, uploadLanguage]);
+  }, [uploadPoiId]);
 
   function chooseUpload(file?: File) {
     if (!file || uploadPending) return;
@@ -69,7 +68,6 @@ export default function CmsAudioPage() {
     setUploadPending(true); setUploadError(''); setUploadNotice('');
     try {
       const audio = await uploadPoiAudio(Number(uploadPoiId), uploadLanguage, uploadFile);
-      setUploadedAudio(audio);
       setPoiAudios((current) => [...current.filter((item) => item.languageCode !== audio.languageCode), audio]);
       setUploadFile(null);
       setUploadNotice('Đã tải audio và gắn vào POI thành công.');
@@ -110,6 +108,7 @@ export default function CmsAudioPage() {
   const [ttsDrafts, setTtsDrafts] = useState<Partial<Record<string, string>>>({});
   const ttsText = ttsDrafts[ttsLang] ?? ttsSamples[ttsLang] ?? '';
   const [ttsError, setTtsError] = useState('');
+  const [ttsNotice, setTtsNotice] = useState('');
   const [isPlayingTts, setIsPlayingTts] = useState(false);
 
   const preview = useRef<SpeechSynthesisUtterance | null>(null);
@@ -126,6 +125,7 @@ export default function CmsAudioPage() {
     if (preview.current) {
       stopPreview();
       setIsPlayingTts(false);
+      setTtsNotice('');
       return;
     }
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
@@ -137,6 +137,7 @@ export default function CmsAudioPage() {
     const utterance = new SpeechSynthesisUtterance(ttsText.trim());
     preview.current = utterance;
     setTtsError('');
+    setTtsNotice('');
     setIsPlayingTts(true);
 
     const finish = (message = '') => {
@@ -144,6 +145,7 @@ export default function CmsAudioPage() {
       preview.current = null;
       setIsPlayingTts(false);
       setTtsError(message);
+      setTtsNotice('');
     };
     const failed = () => finish('Không phát được giọng đọc (' + locale + '). Hãy thử lại hoặc chọn ngôn ngữ khác.');
 
@@ -151,16 +153,20 @@ export default function CmsAudioPage() {
       const voice = await findVoice(locale);
       if (preview.current !== utterance) return;
       if (!voice) {
-        finish('Thiết bị chưa có giọng đọc phù hợp (' + locale + '). Hãy cài thêm giọng đọc hoặc chọn ngôn ngữ khác.');
-        return;
+        // No exact voice on this device: speak with the browser default
+        // voice (Chrome may still pick a remote voice matching lang)
+        // instead of failing silently.
+        utterance.lang = locale;
+        setTtsNotice(`Thiết bị chưa có giọng đúng ${locale}, đang dùng giọng mặc định của trình duyệt.`);
+      } else {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
       }
 
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
       utterance.onend = () => finish();
       utterance.onerror = failed;
       const synth = window.speechSynthesis;
-      synth.cancel();
+      if (synth.speaking || synth.pending) synth.cancel();
       if (synth.paused) synth.resume();
       synth.speak(utterance);
     } catch {
@@ -169,7 +175,7 @@ export default function CmsAudioPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6 max-w-full">
       {/* Header */}
       <div>
         <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
@@ -181,9 +187,24 @@ export default function CmsAudioPage() {
         </p>
       </div>
 
-      {/* Grid: Left = Pre-recorded audio, Right = TTS Playground */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Upload Audio File */}
+      <div role="tablist" aria-label="Audio và TTS" className="sticky -top-4 z-20 flex shrink-0 gap-2 border-b border-slate-200 bg-[#f7f4ec] md:-top-6 xl:-top-8">
+        <button
+          type="button" role="tab" aria-selected={activeTab === 'audio'}
+          onClick={() => { stopPreview(); setIsPlayingTts(false); setActiveTab('audio'); }}
+          className={`flex items-center gap-2 px-4 py-2.5 -mb-px border-b-2 text-sm font-bold transition-colors ${activeTab === 'audio' ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+        >
+          <FileAudio className="w-4 h-4" /> Tải Audio lên
+        </button>
+        <button
+          type="button" role="tab" aria-selected={activeTab === 'tts'}
+          onClick={() => setActiveTab('tts')}
+          className={`flex items-center gap-2 px-4 py-2.5 -mb-px border-b-2 text-sm font-bold transition-colors ${activeTab === 'tts' ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+        >
+          <Sparkles className="w-4 h-4" /> TTS
+        </button>
+      </div>
+
+      {activeTab === 'audio' && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
@@ -238,9 +259,10 @@ export default function CmsAudioPage() {
               <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <p className="text-xs font-semibold text-slate-600">Audio hiện có của POI</p>
                 {poiAudios.map((audio) => (
-                  <div key={audio.languageCode} className="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-1.5 text-xs">
+                  <div key={audio.languageCode} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-2 py-1.5 text-xs">
                     <span className="font-mono font-bold uppercase text-slate-700">{audio.languageCode}</span>
-                    <span className="min-w-0 flex-1 truncate text-slate-500">{audio.fileName}</span>
+                    <span className="min-w-24 flex-1 truncate text-slate-500">{audio.fileName} · {Math.round(audio.durationSeconds)}s</span>
+                    <audio src={apiUrl(audio.streamUrl)} controls preload="none" className="h-8 min-w-40 max-w-72 flex-1" />
                     <button
                       type="button"
                       onClick={async () => {
@@ -248,7 +270,6 @@ export default function CmsAudioPage() {
                         try {
                           await deletePoiAudio(Number(uploadPoiId), audio.languageCode);
                           setPoiAudios((current) => current.filter((item) => item.languageCode !== audio.languageCode));
-                          if (uploadedAudio?.languageCode === audio.languageCode) setUploadedAudio(null);
                           setUploadNotice(`Đã xóa audio ${audio.languageCode}.`);
                         } catch (failure) {
                           setUploadError(failure instanceof Error ? failure.message : 'Không xóa được audio.');
@@ -262,10 +283,6 @@ export default function CmsAudioPage() {
                 ))}
               </div>
             )}
-            {uploadedAudio && <div className="space-y-1">
-              <p className="text-sm">{uploadedAudio.fileName} · {uploadedAudio.durationSeconds}s</p>
-              <audio key={uploadedAudio.checksumSha256} src={apiUrl(uploadedAudio.streamUrl)} controls className="w-full" />
-            </div>}
             {uploadError && <p role="alert" className="text-sm text-red-700">{uploadError}</p>}
             {uploadNotice && <p role="status" className="text-sm text-emerald-800">{uploadNotice}</p>}
 
@@ -278,8 +295,9 @@ export default function CmsAudioPage() {
             </button>
           </div>
         </div>
+      )}
 
-        {/* TTS Playground */}
+      {activeTab === 'tts' && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
@@ -301,6 +319,7 @@ export default function CmsAudioPage() {
                   stopPreview();
                   setIsPlayingTts(false);
                   setTtsError('');
+                  setTtsNotice('');
                   setTtsLang(e.target.value);
                 }}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none"
@@ -325,6 +344,7 @@ export default function CmsAudioPage() {
             </div>
 
             {ttsError && <p role="alert" className="text-xs text-red-700">{ttsError}</p>}
+            {ttsNotice && <p role="status" className="text-xs text-amber-700">{ttsNotice}</p>}
             <button
               onClick={handleTestTts}
               disabled={!isPlayingTts && !ttsText.trim()}
@@ -335,7 +355,7 @@ export default function CmsAudioPage() {
             </button>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

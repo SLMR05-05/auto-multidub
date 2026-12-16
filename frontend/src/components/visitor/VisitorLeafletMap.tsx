@@ -1,6 +1,5 @@
 'use client';
 
-import { useVisitorTranslation } from '@/hooks/useVisitorTranslation';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Poi } from '@/types';
 import {
@@ -11,11 +10,15 @@ import {
   Info,
   AlertCircle,
   VolumeX,
+  MapPin,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useVisitorI18n } from '@/hooks/useVisitorI18n';
 
 export interface VisitorLeafletMapProps {
   pois: Poi[];
+  totalPois?: number;
   selectedPoi: Poi | null;
   onSelectPoi: (poi: Poi) => void;
   onPlayPoi: (poi: Poi) => void;
@@ -57,6 +60,7 @@ const TILE_SERVERS: Record<
 
 export default function VisitorLeafletMap({
   pois,
+  totalPois,
   selectedPoi,
   onSelectPoi,
   onPlayPoi,
@@ -67,7 +71,6 @@ export default function VisitorLeafletMap({
   audioUnlocked,
   onUnlockAudio,
 }: VisitorLeafletMapProps) {
-  const t = useVisitorTranslation();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
@@ -76,10 +79,17 @@ export default function VisitorLeafletMap({
   const clusterGroupRef = useRef<any>(null);
   const userMarkerRef = useRef<any>(null);
   const accuracyCircleRef = useRef<any>(null);
+  const hasFittedBoundsRef = useRef(false);
 
   const [activeLayer, setActiveLayer] = useState<TileLayerType>('streets');
   const [showLayerMenu, setShowLayerMenu] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [sheetDismissed, setSheetDismissed] = useState(false);
+  const { t } = useVisitorI18n();
+
+  useEffect(() => {
+    setSheetDismissed(false);
+  }, [selectedPoi?.id]);
 
   // Initialize Map
   useEffect(() => {
@@ -108,7 +118,7 @@ export default function VisitorLeafletMap({
       });
 
       // Add zoom control top-right
-      L.control.zoom({ position: 'topright', zoomInTitle: t("Phóng to"), zoomOutTitle: t("Thu nhỏ") }).addTo(map);
+      L.control.zoom({ position: 'topright' }).addTo(map);
 
       // Add Tile Layer
       const cfg = TILE_SERVERS[activeLayer];
@@ -268,12 +278,17 @@ export default function VisitorLeafletMap({
         if (!marker) {
           marker = L.marker([poi.latitude, poi.longitude], { icon: customIcon });
           (clusterGroup || map).addLayer(marker);
-          marker.on('click', () => onSelectPoi(poi));
           markersRef.current.set(poi.id, marker);
         } else {
           marker.setLatLng([poi.latitude, poi.longitude]);
           marker.setIcon(customIcon);
         }
+        // Refresh handler each render so a language switch selects the updated POI object.
+        marker.off('click');
+        marker.on('click', () => {
+          setSheetDismissed(false);
+          onSelectPoi(poi);
+        });
 
         // 2. Geofence Circle (using actual radiusMeters in meters)
         let circle = circlesRef.current.get(poi.id);
@@ -293,6 +308,17 @@ export default function VisitorLeafletMap({
           circle.setLatLng([poi.latitude, poi.longitude]);
           circle.setRadius(radius);
           circle.setStyle(circleOptions);
+        }
+      }
+
+      // Fit the initial viewport to every published POI configured in CMS.
+      if (!hasFittedBoundsRef.current && pois.length > 0) {
+        const validPoints = pois
+          .filter((poi) => Number.isFinite(poi.latitude) && Number.isFinite(poi.longitude))
+          .map((poi) => [poi.latitude, poi.longitude] as [number, number]);
+        if (validPoints.length > 0) {
+          map.fitBounds(L.latLngBounds(validPoints), { padding: [56, 56], maxZoom: 16 });
+          hasFittedBoundsRef.current = true;
         }
       }
     });
@@ -369,46 +395,57 @@ export default function VisitorLeafletMap({
       <div ref={mapContainerRef} className="w-full h-full z-0" />
 
       {/* Top Floating Controls */}
-      <div className="absolute top-3 left-3 right-14 z-20 flex items-center justify-between pointer-events-none gap-2">
-        {/* GPS Status Badge */}
-        <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700 text-white rounded-xl px-3 py-1.5 shadow pointer-events-auto flex items-center gap-2 text-xs">
-          {gpsStatus === 'ACTIVE' && (
-            <>
-              <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></div>
-              <span className="font-medium text-emerald-400">{t("GPS Sẵn sàng")}</span>
-              {gpsAccuracy && (
-                <span className="text-[11px] text-slate-300">
-                  (±{Math.round(gpsAccuracy)}m)
+      <div className="absolute top-3 left-3 right-14 z-20 flex items-start justify-between pointer-events-none gap-2">
+        <div className="flex flex-col items-start gap-2">
+          {/* GPS Status Badge */}
+          <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700 text-white rounded-xl px-3 py-1.5 shadow pointer-events-auto flex items-center gap-2 text-xs">
+            {gpsStatus === 'ACTIVE' && (
+              <>
+                <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></div>
+                <span className="font-medium text-emerald-400">{t('mapGpsReady')}</span>
+                {gpsAccuracy && (
+                  <span className="text-[11px] text-slate-300">
+                    (±{Math.round(gpsAccuracy)}m)
+                  </span>
+                )}
+              </>
+            )}
+            {gpsStatus === 'INITIALIZING' && (
+              <>
+                <div className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></div>
+                <span className="font-medium text-amber-300">{t('mapGpsInitializing')}</span>
+              </>
+            )}
+            {(gpsStatus === 'DENIED' || gpsStatus === 'UNAVAILABLE' || gpsStatus === 'TIMEOUT') && (
+              <>
+                <AlertCircle className="w-3.5 h-3.5 text-rose-400" />
+                <span className="font-medium text-rose-300">
+                  {gpsStatus === 'DENIED' ? t('mapGpsDenied') : t('mapGpsUnavailable')}
                 </span>
-              )}
-            </>
-          )}
-          {gpsStatus === 'INITIALIZING' && (
-            <>
-              <div className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></div>
-              <span className="font-medium text-amber-300">{t("Đang dò GPS…")}</span>
-            </>
-          )}
-          {(gpsStatus === 'DENIED' || gpsStatus === 'UNAVAILABLE' || gpsStatus === 'TIMEOUT') && (
-            <>
-              <AlertCircle className="w-3.5 h-3.5 text-rose-400" />
-              <span className="font-medium text-rose-300">
-                {gpsStatus === 'DENIED' ? t("Chưa cấp quyền GPS") : t("GPS không khả dụng")}
-              </span>
-            </>
-          )}
+              </>
+            )}
+          </div>
+
+          {/* Total POIs published from CMS (not tied to any tour). */}
+          <div
+            className="bg-slate-900/90 backdrop-blur-md border border-slate-700 text-white rounded-xl px-3 py-1.5 shadow pointer-events-auto flex items-center gap-1.5 text-xs"
+            aria-label={t('mapPoisCountAria', { n: totalPois ?? pois.length })}
+          >
+            <MapPin className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+            <span className="font-semibold">{t('mapPoisCount', { n: totalPois ?? pois.length })}</span>
+          </div>
         </div>
 
         {/* Audio Autoplay Unlock Badge */}
         {!audioUnlocked && (
           <button
             onClick={onUnlockAudio}
-            aria-label={t("Bật tự động phát âm thanh")}
+            aria-label={t('mapUnlockAudio')}
             className="pointer-events-auto bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-2.5 sm:px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 shadow-lg active:scale-95 transition"
-            title={t("Nhấn để cho phép tự động phát âm thanh ngoài thực địa")}
+            title={t('mapUnlockAudioTitle')}
           >
             <Volume2 className="w-4 h-4 animate-bounce" aria-hidden="true" />
-            <span className="hidden sm:inline">{t("Bật tự động phát âm thanh")}</span>
+            <span className="hidden sm:inline">{t('mapUnlockAudio')}</span>
           </button>
         )}
       </div>
@@ -418,8 +455,8 @@ export default function VisitorLeafletMap({
         <button
           onClick={handleRecenter}
           className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-white text-slate-800 shadow-md transition hover:bg-slate-50 active:scale-95"
-          title={t("Về vị trí của tôi")}
-          aria-label={t("Về vị trí của tôi")}
+          title={t('mapRecenter')}
+          aria-label={t('mapRecenter')}
         >
           <Navigation className="h-5 w-5 fill-emerald-100 text-emerald-700" aria-hidden="true" />
         </button>
@@ -428,8 +465,8 @@ export default function VisitorLeafletMap({
           <button
             onClick={() => setShowLayerMenu(!showLayerMenu)}
             className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-white text-slate-800 shadow-md transition hover:bg-slate-50 active:scale-95"
-            title={t("Đổi lớp bản đồ")}
-            aria-label={t("Đổi lớp bản đồ")}
+            title={t('mapChangeLayer')}
+            aria-label={t('mapChangeLayer')}
             aria-expanded={showLayerMenu}
           >
             <Layers className="w-5 h-5 text-slate-700" />
@@ -448,7 +485,7 @@ export default function VisitorLeafletMap({
                     : 'hover:bg-slate-800 text-slate-300'
                 }`}
               >
-                {t("Đường phố (OSM)")}
+                {t('mapLayerStreets')}
               </button>
               <button
                 onClick={() => {
@@ -461,7 +498,7 @@ export default function VisitorLeafletMap({
                     : 'hover:bg-slate-800 text-slate-300'
                 }`}
               >
-                {t("Bản đồ tối (Dark)")}
+                {t('mapLayerDark')}
               </button>
               <button
                 onClick={() => {
@@ -474,7 +511,7 @@ export default function VisitorLeafletMap({
                     : 'hover:bg-slate-800 text-slate-300'
                 }`}
               >
-                {t("Vệ tinh (ArcGIS)")}
+                {t('mapLayerSatellite')}
               </button>
             </div>
           )}
@@ -482,8 +519,17 @@ export default function VisitorLeafletMap({
       </div>
 
       {/* Mobile Bottom Sheet Modal for Selected POI */}
-      {selectedPoi && (
+      {selectedPoi && !sheetDismissed && (
         <div className="md:hidden absolute bottom-20 left-3 right-3 z-30 mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl">
+          <button
+            type="button"
+            onClick={() => setSheetDismissed(true)}
+            className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:bg-slate-100 hover:text-slate-900 active:scale-95"
+            aria-label={t('mapSheetClose')}
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+
           <div className="flex items-start gap-3">
             <img
               src={selectedPoi.images?.[0]?.imageUrl || '/images/poi-placeholder.svg'}
@@ -494,21 +540,20 @@ export default function VisitorLeafletMap({
               className="h-20 w-20 shrink-0 rounded-xl object-cover shadow-sm"
             />
 
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 pr-7">
               <div className="mb-1 flex flex-wrap items-center gap-1.5">
                 <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[12px] font-bold text-emerald-800">
-                  {selectedPoi.ward?.name || t("Quận 4")}
+                  {selectedPoi.ward?.name || t('district4')}
                 </span>
-                <span className="text-xs text-slate-500">{t("Bán kính")} {selectedPoi.radiusMeters || 50}m</span>
-                <span className="text-xs font-medium text-emerald-800">
-                  {selectedPoi.audios?.length ? t("Audio thu âm") : selectedPoi.translations?.[0]?.narrationScript ? 'TTS' : t("Chưa có bản dịch")} · {t.language.toUpperCase()}
+                <span className="text-xs text-slate-500">
+                  {t('commonRadius', { n: selectedPoi.radiusMeters || 50 })}
                 </span>
               </div>
               <h3 className="line-clamp-1 text-sm font-bold leading-snug text-slate-900">
                 {selectedPoi.name}
               </h3>
               <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">
-                {selectedPoi.translations?.[0]?.description || t("Chưa có bài giới thiệu.")}
+                {selectedPoi.translations?.[0]?.description || t('commonNoDesc')}
               </p>
             </div>
           </div>
@@ -519,7 +564,7 @@ export default function VisitorLeafletMap({
               className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-800 active:scale-95"
             >
               <Volume2 className="h-4 w-4" aria-hidden="true" />
-              {t("Nghe thuyết minh")}
+              {t('mapListen')}
             </button>
 
             <Link
@@ -527,7 +572,7 @@ export default function VisitorLeafletMap({
               className="flex min-h-[40px] items-center justify-center gap-1 rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-200"
             >
               <Info className="h-4 w-4" aria-hidden="true" />
-              {t("Chi tiết")}
+              {t('mapDetails')}
             </Link>
           </div>
         </div>
