@@ -42,6 +42,9 @@ app:
     secret: ${JWT_SECRET:change-this-development-secret-key-at-least-32-bytes}
     expiration-ms: ${JWT_EXPIRATION_MS:1800000}
   audio-directory: ${AUDIO_DIRECTORY:./storage/audio}
+  ai:
+    config-file: ${AI_PROVIDERS_FILE:./config/ai-providers.json}
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:60}
   tts:
     python-command: ${PIPER_PYTHON_COMMAND:python}
     piper-model: ${PIPER_MODEL:vi_VN-vais1000-medium}

@@ -192,6 +192,8 @@ Lần đầu chạy, Hibernate tự tạo/cập nhật bảng (`ddl-auto: update
 | `LIBRETRANSLATE_BASE_URL` | `http://127.0.0.1:5001` | LibreTranslate legacy |
 | `PIPER_PYTHON_COMMAND` | `python` | Lệnh Python cho Piper |
 | `PIPER_MODEL` | `vi_VN-vais1000-medium` | Model Piper |
+| `AI_PROVIDERS_FILE` | `./config/ai-providers.json` | File JSON chứa provider/API key (không commit) |
+| `AI_TIMEOUT_SECONDS` | `60` | Timeout gọi LLM cloud |
 
 ### Docker
 
@@ -202,6 +204,18 @@ docker compose up --build
 ```
 
 MySQL expose ở host port `3307`, API ở `8080`. Volume `audio_data`, `image_data`, `package_data` giữ file qua các lần restart.
+
+### Cấu hình AI provider
+
+1. Tạo file runtime từ mẫu: `Copy-Item config/ai-providers.example.json config/ai-providers.json`.
+2. Đăng nhập CMS bằng `ADMIN`, mở `/cms/ai-providers`.
+3. Thêm provider OpenAI-compatible (OpenAI, OpenRouter, Groq, DeepSeek, Gemini…),
+   dán API key, bấm **Test**, rồi **Kích hoạt**.
+4. Trợ lý `/assistant` dùng provider active; nếu chưa cấu hình hoặc provider lỗi thì
+   trả lời bằng template cơ bản.
+
+File thật chứa API key dạng plaintext, đã nằm trong `.gitignore`; Docker mount
+`./config` vào `/app/config`. Chỉ chạy một backend instance khi dùng file này.
 
 ---
 

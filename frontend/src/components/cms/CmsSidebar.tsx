@@ -21,6 +21,7 @@ import {
   Settings,
   Radio,
   Route,
+  Bot,
 } from 'lucide-react';
 
 export default function CmsSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -64,6 +65,7 @@ export default function CmsSidebar({ open, onClose }: { open: boolean; onClose: 
       title: 'Hệ thống',
       items: [
         { label: 'Tài khoản & audit log', href: '/cms/users', icon: Users, roles: ['ADMIN'] as Role[] },
+        { label: 'Nhà cung cấp AI', href: '/cms/ai-providers', icon: Bot, roles: ['ADMIN'] as Role[] },
         { label: 'Cài đặt hệ thống', href: '/cms/settings', icon: Settings, roles: ['ADMIN'] as Role[] },
       ],
     },

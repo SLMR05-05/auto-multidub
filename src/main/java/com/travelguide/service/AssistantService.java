@@ -7,6 +7,9 @@ import com.travelguide.entity.Poi;
 import com.travelguide.repository.ConversationMessageRepository;
 import com.travelguide.repository.ConversationSessionRepository;
 import com.travelguide.repository.PoiRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,16 +23,30 @@ import java.util.*;
 @Service
 public class AssistantService {
 
+    private static final Logger log = LoggerFactory.getLogger(AssistantService.class);
+
     private final ConversationSessionRepository sessions;
     private final ConversationMessageRepository messages;
     private final PoiRepository pois;
+    private final AiProviderFileService providers;
+    private final AssistantContextBuilder contextBuilder;
+    private final ChatCompletionsClient chatClient;
+    private final int timeoutSeconds;
 
     public AssistantService(ConversationSessionRepository sessions,
                             ConversationMessageRepository messages,
-                            PoiRepository pois) {
+                            PoiRepository pois,
+                            AiProviderFileService providers,
+                            AssistantContextBuilder contextBuilder,
+                            ChatCompletionsClient chatClient,
+                            @Value("${app.ai.timeout-seconds:60}") int timeoutSeconds) {
         this.sessions = sessions;
         this.messages = messages;
         this.pois = pois;
+        this.providers = providers;
+        this.contextBuilder = contextBuilder;
+        this.chatClient = chatClient;
+        this.timeoutSeconds = timeoutSeconds;
     }
 
     @Transactional
@@ -59,6 +76,9 @@ public class AssistantService {
         if (text == null || text.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "text is required");
         }
+        if (text.length() > 2000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "text is too long");
+        }
         ConversationSession s = sessions.findById(sessionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));
 
@@ -78,8 +98,12 @@ public class AssistantService {
         userMsg.setContent(text.trim());
         messages.save(userMsg);
 
-        // build answer (template fallback)
-        Answer answer = buildAnswer(text.trim(), currentPoiId != null ? currentPoiId : (s.getCurrentPoi() == null ? null : s.getCurrentPoi().getId()), lang);
+        Long contextPoiId = currentPoiId != null
+                ? currentPoiId
+                : (s.getCurrentPoi() == null ? null : s.getCurrentPoi().getId());
+        // ponytail: the LLM call runs inside this transaction. Split into short
+        // transactions around the network call if concurrent chats exhaust the pool.
+        Answer answer = generateAnswer(text.trim(), contextPoiId, lang, s);
 
         ConversationMessage aiMsg = new ConversationMessage();
         aiMsg.setSession(s);
@@ -158,6 +182,38 @@ public class AssistantService {
         sessions.save(s);
     }
 
+    private Answer generateAnswer(String question, Long poiId, String lang, ConversationSession session) {
+        try {
+            AiProviderFileService.Provider provider = providers.activeProvider().orElse(null);
+            if (provider != null) {
+                AssistantContextBuilder.Context context = contextBuilder.build(lang, poiId);
+                List<ChatCompletionsClient.ChatMessage> chatMessages = new ArrayList<>();
+                chatMessages.add(new ChatCompletionsClient.ChatMessage("system",
+                        contextBuilder.systemPrompt(lang) + "\n\nNGỮ CẢNH:\n" + context.block()));
+                List<ConversationMessage> history =
+                        messages.findBySessionIdOrderByCreatedAtAsc(session.getId());
+                int from = Math.max(0, history.size() - 8);
+                for (ConversationMessage message : history.subList(from, history.size())) {
+                    if (message.getContent() == null || message.getContent().isBlank()) {
+                        continue;
+                    }
+                    chatMessages.add(new ChatCompletionsClient.ChatMessage(
+                            "USER".equals(message.getSenderType()) ? "user" : "assistant",
+                            clip(message.getContent(), 2000)));
+                }
+                String text = chatClient.complete(provider, chatMessages, timeoutSeconds);
+                return new Answer(text, context.sources());
+            }
+        } catch (RuntimeException ex) {
+            log.warn("AI provider unavailable: {}", ex.getClass().getSimpleName());
+        }
+        return buildAnswer(question, poiId, lang);
+    }
+
+    private String clip(String text, int max) {
+        return text.length() <= max ? text : text.substring(0, max);
+    }
+
     private Answer buildAnswer(String question, Long poiId, String lang) {
         List<SourceRef> sources = new java.util.ArrayList<>();
         StringBuilder sb = new StringBuilder();
@@ -179,9 +235,8 @@ public class AssistantService {
         if (sb.length() == 0) {
             sb.append("Xin chào! Tôi là trợ lý du lịch. Hãy hỏi về các điểm tham quan, ẩm thực hoặc tuyến xe buýt tại Quận 4.");
         }
-        // language hint
         if (!"vi".equalsIgnoreCase(lang)) {
-            sb.append(" (Trả lời đang ở chế độ mẫu; LLM đa ngữ sẽ được bật khi cấu hình provider.)");
+            sb.append(" (Trợ lý AI đang tạm thời ở chế độ cơ bản.)");
         }
         return new Answer(sb.toString(), sources);
     }

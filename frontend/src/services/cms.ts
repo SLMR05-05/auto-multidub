@@ -57,6 +57,7 @@ export const CMS_HOME: Record<Role, string> = {
 
 const CMS_ROUTE_ROLES: { prefix: string; roles: Role[] }[] = [
   { prefix: '/cms/users', roles: ['ADMIN'] },
+  { prefix: '/cms/ai-providers', roles: ['ADMIN'] },
   { prefix: '/cms/settings', roles: ['ADMIN'] },
   { prefix: '/cms/dashboard', roles: ['ADMIN', 'ANALYST'] },
   { prefix: '/cms/analytics', roles: ['ADMIN', 'ANALYST'] },

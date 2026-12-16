@@ -37,13 +37,13 @@ public class AssistantController {
     public org.springframework.web.servlet.mvc.method.annotation.SseEmitter stream(
             @PathVariable Long id, @Valid @RequestBody MessageRequest request) {
         org.springframework.web.servlet.mvc.method.annotation.SseEmitter emitter =
-                new org.springframework.web.servlet.mvc.method.annotation.SseEmitter(30000L);
+                new org.springframework.web.servlet.mvc.method.annotation.SseEmitter(90000L);
         java.util.concurrent.CompletableFuture.runAsync(() -> {
             try {
                 com.travelguide.dto.AssistantDtos.MessageResponse response =
                         service.reply(id, request.text(), request.currentPoiId(), request.languageCode());
-                String text = response.content();
-                // stream in chunks
+                String text = response.content().replace('\n', ' ').replace('\r', ' ');
+                // ponytail: provider answers once, then chunks. Real token streaming is the upgrade.
                 int chunkSize = 40;
                 for (int i = 0; i < text.length(); i += chunkSize) {
                     String chunk = text.substring(i, Math.min(i + chunkSize, text.length()));

@@ -25,6 +25,11 @@ test-results/
 **/.taste-skill/
 
 # ------------------------------------------
+# 1b. Runtime AI provider config (contains API keys)
+# ------------------------------------------
+config/ai-providers.json
+
+# ------------------------------------------
 # 2. Java & Maven Backend
 # ------------------------------------------
 target/

@@ -21,5 +21,6 @@ export async function requestJson<T>(path: string, options?: RequestInit): Promi
       ? errors.map((item: { field: string; message: string }) => `${item.field}: ${item.message}`).join(' · ')
       : typeof body?.message === 'string' ? body.message : undefined, errors);
   }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }

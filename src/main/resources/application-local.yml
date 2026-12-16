@@ -2,6 +2,9 @@
 # run without a MySQL server. Start with:
 #   mvn spring-boot:run -Dspring-boot.run.profiles=local
 spring:
+  # Local H2 uses ddl-auto, not Flyway (existing dev DB has no schema history).
+  flyway:
+    enabled: false
   datasource:
     url: jdbc:h2:file:./storage/h2/travelguide;MODE=MySQL;AUTO_SERVER=TRUE;DB_CLOSE_DELAY=-1
     username: sa
