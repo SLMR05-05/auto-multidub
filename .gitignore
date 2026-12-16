@@ -121,3 +121,6 @@ desktop.ini
 # 9. Local Scripts & Diagnostics
 # ------------------------------------------
 powershell.cmd
+.playwright-cli/
+tmp-*.mjs
+docs/superpowers/
